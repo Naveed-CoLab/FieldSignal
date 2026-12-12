@@ -1,0 +1,81 @@
+# Sources and Decision Register
+
+## Official sources to verify at build/submission time
+- Codegeist 2026 overview: https://codegeist2026.devpost.com/
+- Codegeist 2026 rules: https://codegeist2026.devpost.com/rules
+- Forge docs: https://developer.atlassian.com/platform/forge/
+- Trigger module: https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/
+- Jira events: https://developer.atlassian.com/platform/forge/events-reference/jira/
+- Lifecycle events: https://developer.atlassian.com/platform/forge/events-reference/life-cycle/
+- Jira issue panel: https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/
+- Jira project page: https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-project-page/
+- Async events: https://developer.atlassian.com/platform/forge/runtime-reference/async-events-api/
+- Invocation limits: https://developer.atlassian.com/platform/forge/limits-invocation/
+- Rovo agent module: https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/
+- Rovo action module: https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/
+- Rovo MCP module: https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/
+- Teamwork Graph API: https://developer.atlassian.com/platform/teamwork-graph/call-the-teamwork-graph-api/
+- Confluence REST v2 pages: https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/
+- Jira REST v3 issue comments: https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/
+- Jira REST v3 issue properties: https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-properties/
+- NHTSA datasets: https://www.nhtsa.gov/nhtsa-datasets-and-apis
+
+## Verification log (11 December 2026)
+Confirmed by reading the page:
+- Codegeist overview: Forge requirement; category wording naming automotive and manufacturing; five criteria at 20% each; four bonus prizes with six winners of $1,500 each; installation link and public YouTube video under 5 minutes.
+- `avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:jira:commented:issue`; trigger `filter.ignoreSelf`; trigger events may take up to 3 minutes.
+- `avi:forge:installed:app` (may arrive before permissions are granted); `avi:forge:upgraded:app`.
+- `jira:issuePanel` (new issue view only), `jira:issueContext`, `jira:projectPage`.
+- `rovo:agent` properties `actions` and `conversationStarters`.
+- `@forge/events` `Queue` and `consumer`; UI invocations about 25 seconds; async consumers default 55 seconds, extendable with `timeoutSeconds`.
+- `rovo:mcp` is Preview; external MCP clients are disabled until a site admin enables them; from 5 January 2027 apps defining `rovo:mcp` must define `app.rovo` metadata.
+- Teamwork Graph API is available to Forge in Preview; new apps use curated or persisted queries.
+
+Not confirmed (page would not load or was not read):
+- Codegeist rules page, including whether one submission may win both a main prize and a bonus.
+- Exact path and scope for Confluence create page, Jira add comment and Jira issue properties.
+- Whether `api.asUser()` works inside a trigger; the docs describe it as available only in modules that support the UI. Assume it does not.
+
+## Reference entries studied (Codegeist 2025, Specialized Industries)
+- FleetOps, 1st place and Best Rovo Apps: https://devpost.com/software/fleetops-smart-incident-reporting-for-fleet-operations
+- YardMaster, 2nd place and Best Rovo Apps: https://devpost.com/software/test-6y0chd
+Lessons taken: start from a Jira event; show value inside the work item; let the agent ask for missing information; seed demo data; write to Confluence as well as read; open the video with a person; write a specific, candid submission page. FieldSignal applies the patterns, not the products.
+
+## Decisions carried from V2.2
+D1 Beachhead remains Jira-using Tier-2 component suppliers with CSV complaint exports and approved Confluence knowledge; validate before pilot.
+D2 No universal signal similarity cut-offs. Build labelled positives, hard negatives and ambiguous pairs first; calibrate on training data and report held-out performance.
+D3 Use a curated, versioned, context-aware symptom dictionary before lexical TF-IDF; preserve original complaint text and explain mappings.
+D4 Starting experimental pair features: symptom concept 0.50, word TF-IDF 0.30, character TF-IDF 0.20, with context/negation safeguards. These weights require benchmark evaluation and may change.
+D5 If the labelled benchmark cannot support the declared precision target, disable automatic grouping and show human-review suggestions.
+D6 Jira/Confluence search is the recall mechanism; ranking only orders/explains retrieved results.
+D7 History ranking starts with weights text .40, component .25, product .15, date .10, document type .10, renormalised over available features. Missing is excluded; known mismatch is zero; no meaningful feature means unranked.
+D8 Do not use fixed relevance display bands until calibrated against reviewer-labelled results; neutral labels are default.
+D9 Jira component evidence precedence: components field, configured custom field, approved labels, then weak narrative mention. Product evidence: configured product field, approved labels, then explicit approved identifier in text.
+D10 Do not expose raw NHTSA record URLs in anonymised demo screens/exports; attribute public data at dataset level and use opaque local IDs.
+D11 P1/P2/P3 remain review priority only, not safety severity.
+D12 Jira coordinates engineering investigation; customer QMS remains authoritative for formal CAPA/regulated closure.
+D13 Teamwork Graph and MCP remain bonuses. (Amended by D24.)
+D14 Synthetic Atlassian history must be persistently labelled as synthetic and visually separated from public complaint data.
+D15 This pack is a specification only; build, test, deployment and Codegeist rule compliance must be verified independently.
+
+## New decisions in V2.3
+D16 Jira-native first: the issue panel is the primary surface; FieldSignal must be useful to someone who never opens a FieldSignal page.
+D17 Two entry points: import-led and issue-led. A new Jira investigation triggers a recurrence check.
+D18 The recurrence comment is the only write without per-action confirmation. It is admin-enabled, at most one per issue, and contains no titles, keys, excerpts or counts, because the trigger runs as the app.
+D19 The panel retrieves as the viewing user at view time and never depends on the background check.
+D20 FieldSignal asks for missing fields and never infers them.
+D21 Demo workspace is an explicit one-click action, synthetic only, idempotent and removable. It is not an automatic install step.
+D22 The Confluence draft brief uses 8D headings, pre-fills only the problem description, carries a draft banner and is not a QMS record. Stretch item.
+D23 Entry pages are reduced to Quality Signals, Data Import and Settings. Overview, Investigations and Knowledge pages are out of the entry.
+D24 Build order after the must-have slice: record-volume trend, Confluence draft brief, then Teamwork Graph, MCP and Marketplace submission. Teamwork Graph is the first bonus because the 2026 challenge is built around it.
+D25 Grouping ships in suggest-and-confirm mode by default; self-authored benchmark numbers are described as a regression test.
+D26 Every ranking score is shown with its feature coverage.
+D27 The demo video opens with a person and a situation and shows the issue-led journey first.
+
+## Decisions made while building (11 December 2026)
+D28 A component or product that is only mentioned in text is weak supporting evidence. It is left out of the ranking mean whenever including it would lower the score, so a weak mention never ranks a result below having no evidence at all. It still counts toward feature coverage.
+D29 For history ranking, the concept part of text relevance measures how much of the query's symptom concepts a document covers (containment), not symmetric overlap, because a long report legitimately mentions several symptoms.
+D30 Negation also covers a symptom being set aside ("unrelated to", "ruled out", "rather than", "not observed"). A pair is gated only when one side sets aside a concept the other side asserts; a negated mention of some other symptom does not gate it.
+D31 Jira search uses `GET /rest/api/3/search/jql` (response `{ issues, isLast }`). The older `/rest/api/3/search` returns 410 on the test site. Confluence search uses `GET /wiki/rest/api/search`. Both were checked against the live site.
+D32 Calling Confluence needs the app installed in Confluence as well as Jira (`forge install --product confluence`); the CLI reports this after a scope upgrade.
+D33 Team-managed Jira projects may have no usable components field, so the demo history also carries the component as a label, and component evidence falls back from field to label to text mention.

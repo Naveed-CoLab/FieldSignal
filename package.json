@@ -1,0 +1,30 @@
+{
+  "name": "fieldsignal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FieldSignal - Automotive Quality Investigation Intelligence for Jira (Forge app)",
+  "license": "UNLICENSED",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/**/*"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "7.5.0-next.7",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "12.6.1-next.2",
+    "@forge/resolver": "2.0.2",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^18.2.0",
+    "eslint": "^8.56.0",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

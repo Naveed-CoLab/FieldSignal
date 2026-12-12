@@ -1,0 +1,319 @@
+import { importCsv, recordKey, type ImportLimits, DEFAULT_LIMITS } from '../domain/csv';
+import { extractConcepts } from '../domain/dictionary';
+import { DEFAULT_GROUPING, recordId, suggestGroups, type GroupingConfig } from '../domain/grouping';
+import type { AliasMap } from '../domain/normalize';
+import { TREND_LABEL, weeklyCounts, type WeekBucket } from '../domain/trend';
+import type { ConceptMatch, RowError, SourceRecord, SuggestedGroup } from '../domain/types';
+import { ChunkedList, type KeyValue } from '../storage/keyValue';
+
+/**
+ * Application service: everything the UI and the Rovo actions need, with no Forge imports.
+ * All state lives behind the KeyValue interface, so this is fully testable in memory.
+ */
+
+export interface AppConfig {
+  /** Jira project used for investigations. Empty until an admin configures it. */
+  projectKey: string;
+  /** Issue type names the admin mapped as investigation types. */
+  investigationIssueTypes: string[];
+  /** Confluence spaces approved for quality knowledge. Empty means Confluence search is off. */
+  confluenceSpaceKeys: string[];
+  /** Canonical component -> approved aliases. */
+  aliases: Record<string, string[]>;
+  /** The single automated write (docs/06A section 2). Off until an admin enables it. */
+  recurrenceCommentEnabled: boolean;
+}
+
+export const DEFAULT_CONFIG: AppConfig = {
+  projectKey: '',
+  investigationIssueTypes: [],
+  confluenceSpaceKeys: [],
+  aliases: {},
+  recurrenceCommentEnabled: false,
+};
+
+export type ReviewState = 'candidate' | 'reviewed' | 'investigating' | 'resolved' | 'dismissed';
+
+export interface ReviewDecision {
+  state: ReviewState;
+  reason: string;
+  actorAccountId: string;
+  decidedAt: string;
+}
+
+export interface ImportSummary {
+  importId: string;
+  fileName: string;
+  importedAt: string;
+  actorAccountId: string;
+  totalRows: number;
+  acceptedCount: number;
+  duplicateCount: number;
+  rejectedCount: number;
+  ungroupedMissingComponent: number;
+  unknownColumns: string[];
+  /** Datasets marked synthetic are labelled as such on every screen. */
+  synthetic: boolean;
+}
+
+export interface ImportResult {
+  summary: ImportSummary | null;
+  fileError: string | null;
+  rejected: RowError[];
+  duplicates: { rowNumber: number; sourceSystem: string; sourceRecordId: string }[];
+}
+
+export interface SignalListItem {
+  id: string;
+  component: string;
+  concepts: string[];
+  recordCount: number;
+  firstObservedAt: string;
+  lastObservedAt: string;
+  triagePriority: string;
+  triageRule: string;
+  lowCohesion: boolean;
+  state: ReviewState;
+}
+
+export interface SignalDetail {
+  group: SuggestedGroup;
+  state: ReviewState;
+  decision: ReviewDecision | null;
+  records: (SourceRecord & { id: string; concepts: ConceptMatch[] })[];
+  borderlineRecords: (SourceRecord & { id: string })[];
+  trend: WeekBucket[];
+  trendLabel: string;
+}
+
+const KEY = {
+  config: 'config',
+  records: 'records',
+  signals: 'signals',
+  imports: 'imports',
+  decisions: 'decisions',
+} as const;
+
+/** Sources whose records are synthetic demo data. */
+const SYNTHETIC_SOURCES = new Set(['SYNTHETIC_DEMO']);
+
+export class FieldSignalService {
+  private records: ChunkedList<SourceRecord>;
+  private signals: ChunkedList<SuggestedGroup>;
+
+  constructor(
+    private kv: KeyValue,
+    private limits: ImportLimits = DEFAULT_LIMITS,
+    private now: () => Date = () => new Date(),
+  ) {
+    this.records = new ChunkedList<SourceRecord>(kv, KEY.records);
+    this.signals = new ChunkedList<SuggestedGroup>(kv, KEY.signals);
+  }
+
+  // ---- configuration -------------------------------------------------------
+
+  async getConfig(): Promise<AppConfig> {
+    return { ...DEFAULT_CONFIG, ...((await this.kv.get<Partial<AppConfig>>(KEY.config)) ?? {}) };
+  }
+
+  /** Validates and saves configuration. Returns problems instead of saving when input is invalid. */
+  async saveConfig(input: Partial<AppConfig>): Promise<{ config: AppConfig; problems: string[] }> {
+    const current = await this.getConfig();
+    const next: AppConfig = { ...current, ...input };
+    const problems: string[] = [];
+
+    next.projectKey = next.projectKey.trim().toUpperCase();
+    if (next.projectKey !== '' && !/^[A-Z][A-Z0-9_]{1,9}$/.test(next.projectKey)) {
+      problems.push('Project key must be 2 to 10 characters: letters, digits or underscore, starting with a letter.');
+    }
+    next.investigationIssueTypes = clean(next.investigationIssueTypes);
+    next.confluenceSpaceKeys = clean(next.confluenceSpaceKeys);
+    if (next.confluenceSpaceKeys.some((k) => !/^[A-Za-z0-9_~-]{1,255}$/.test(k))) {
+      problems.push('Confluence space keys may contain only letters, digits, underscore, hyphen or tilde.');
+    }
+    if (problems.length > 0) return { config: current, problems };
+
+    await this.kv.set(KEY.config, next);
+    // Aliases change which records are comparable, so signals are recomputed.
+    if (JSON.stringify(current.aliases) !== JSON.stringify(next.aliases)) await this.recomputeSignals();
+    return { config: next, problems };
+  }
+
+  /**
+   * Add approved component aliases without removing existing ones, then recompute signals
+   * if anything changed. Used when the demo dataset is loaded.
+   */
+  async mergeAliases(aliases: Record<string, string[]>): Promise<void> {
+    const config = await this.getConfig();
+    const merged: Record<string, string[]> = { ...config.aliases };
+    for (const [canonical, list] of Object.entries(aliases)) {
+      merged[canonical] = [...new Set([...(merged[canonical] ?? []), ...list])];
+    }
+    if (JSON.stringify(merged) === JSON.stringify(config.aliases)) return;
+    await this.kv.set(KEY.config, { ...config, aliases: merged });
+    await this.recomputeSignals();
+  }
+
+  // ---- import --------------------------------------------------------------
+
+  /** Validate, de-duplicate and store a CSV file, then recompute suggested groups. */
+  async importComplaints(csvText: string, fileName: string, actorAccountId: string): Promise<ImportResult> {
+    const existing = await this.records.readAll();
+    const existingKeys = new Set(existing.map((r) => recordKey(r.sourceSystem, r.sourceRecordId)));
+    const report = importCsv(csvText, existingKeys, this.limits, this.now());
+
+    if (report.fileError) {
+      return { summary: null, fileError: report.fileError, rejected: [], duplicates: [] };
+    }
+
+    if (report.accepted.length > 0) {
+      await this.records.writeAll([...existing, ...report.accepted]);
+      await this.recomputeSignals();
+    }
+
+    const importedAt = this.now().toISOString();
+    const summary: ImportSummary = {
+      importId: `imp-${importedAt.replace(/[^0-9]/g, '').slice(0, 14)}`,
+      fileName: fileName.slice(0, 200),
+      importedAt,
+      actorAccountId,
+      totalRows: report.totalRows,
+      acceptedCount: report.accepted.length,
+      duplicateCount: report.duplicates.length,
+      rejectedCount: new Set(report.rejected.map((e) => e.rowNumber)).size,
+      ungroupedMissingComponent: report.accepted.filter((r) => r.ungroupedReason === 'missing_component').length,
+      unknownColumns: report.unknownColumns,
+      synthetic: report.accepted.length > 0 && report.accepted.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
+    };
+    const history = (await this.kv.get<ImportSummary[]>(KEY.imports)) ?? [];
+    await this.kv.set(KEY.imports, [summary, ...history].slice(0, 50));
+
+    return { summary, fileError: null, rejected: report.rejected, duplicates: report.duplicates };
+  }
+
+  async listImports(): Promise<ImportSummary[]> {
+    return (await this.kv.get<ImportSummary[]>(KEY.imports)) ?? [];
+  }
+
+  // ---- signals -------------------------------------------------------------
+
+  private async groupingConfig(): Promise<GroupingConfig> {
+    const config = await this.getConfig();
+    return { ...DEFAULT_GROUPING, aliases: config.aliases as AliasMap };
+  }
+
+  /** Re-run grouping over all stored records. Human decisions are kept by signal id. */
+  async recomputeSignals(): Promise<void> {
+    const all = await this.records.readAll();
+    const { groups } = suggestGroups(all, await this.groupingConfig());
+    await this.signals.writeAll(groups);
+  }
+
+  private async decisions(): Promise<Record<string, ReviewDecision>> {
+    return (await this.kv.get<Record<string, ReviewDecision>>(KEY.decisions)) ?? {};
+  }
+
+  async listSignals(): Promise<{ signals: SignalListItem[]; recordCount: number; syntheticOnly: boolean }> {
+    const [groups, decisions, all] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll()]);
+    return {
+      signals: groups.map((g) => ({
+        id: g.id,
+        component: g.component,
+        concepts: g.concepts,
+        recordCount: g.memberIds.length,
+        firstObservedAt: g.firstObservedAt,
+        lastObservedAt: g.lastObservedAt,
+        triagePriority: g.triage.priority,
+        triageRule: g.triage.rule,
+        lowCohesion: g.lowCohesion,
+        state: decisions[g.id]?.state ?? 'candidate',
+      })),
+      recordCount: all.length,
+      syntheticOnly: all.length > 0 && all.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
+    };
+  }
+
+  async getSignal(id: string): Promise<SignalDetail | null> {
+    const [groups, decisions, all] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll()]);
+    const group = groups.find((g) => g.id === id);
+    if (!group) return null;
+    const byId = new Map(all.map((r) => [recordId(r), r]));
+    const pick = (ids: string[]) =>
+      ids
+        .map((rid) => byId.get(rid))
+        .filter((r): r is SourceRecord => r !== undefined)
+        .sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+
+    const members = pick(group.memberIds);
+    return {
+      group,
+      state: decisions[id]?.state ?? 'candidate',
+      decision: decisions[id] ?? null,
+      records: members.map((r) => ({ ...r, id: recordId(r), concepts: extractConcepts(r.complaintTextOriginal) })),
+      borderlineRecords: pick(group.borderlineIds).map((r) => ({ ...r, id: recordId(r) })),
+      trend: weeklyCounts(members.map((r) => r.observedAt)),
+      trendLabel: TREND_LABEL,
+    };
+  }
+
+  /** All suggested groups and all stored records, for matching a Jira issue against signals. */
+  async signalsAndRecords(): Promise<{ groups: SuggestedGroup[]; records: SourceRecord[] }> {
+    const [groups, records] = await Promise.all([this.signals.readAll(), this.records.readAll()]);
+    return { groups, records };
+  }
+
+  /** Record a human review decision. A reason is required so the decision can be audited. */
+  async reviewSignal(id: string, state: ReviewState, reason: string, actorAccountId: string): Promise<{ ok: boolean; problem?: string }> {
+    const allowed: ReviewState[] = ['candidate', 'reviewed', 'investigating', 'resolved', 'dismissed'];
+    if (!allowed.includes(state)) return { ok: false, problem: 'Unknown review state.' };
+    if (reason.trim().length < 3) return { ok: false, problem: 'Please give a short reason for this decision.' };
+    const groups = await this.signals.readAll();
+    if (!groups.some((g) => g.id === id)) return { ok: false, problem: 'Signal not found. It may have changed after a new import.' };
+    const decisions = await this.decisions();
+    decisions[id] = { state, reason: reason.trim().slice(0, 500), actorAccountId, decidedAt: this.now().toISOString() };
+    await this.kv.set(KEY.decisions, decisions);
+    return { ok: true };
+  }
+
+  /** Records that could not be grouped because a required field is missing. Never guessed. */
+  async listIncompleteRecords(limit = 50): Promise<{ id: string; sourceRecordId: string; observedAt: string; text: string }[]> {
+    const all = await this.records.readAll();
+    return all
+      .filter((r) => r.ungroupedReason === 'missing_component')
+      .slice(0, Math.max(1, Math.min(limit, 200)))
+      .map((r) => ({ id: recordId(r), sourceRecordId: r.sourceRecordId, observedAt: r.observedAt, text: r.complaintTextOriginal }));
+  }
+
+  /** Remove all imported records and derived signals. Used by "Remove demo data". */
+  async clearData(): Promise<void> {
+    await this.records.clear();
+    await this.signals.clear();
+    await this.kv.delete(KEY.decisions);
+    await this.kv.delete(KEY.imports);
+  }
+}
+
+const clean = (values: string[] | undefined): string[] => [...new Set((values ?? []).map((v) => v.trim()).filter((v) => v !== ''))];
+
+/**
+ * The UI Kit file picker hands over file content as a string. Its exact encoding is not
+ * documented in the type definitions, so accept a data URL, bare base64 or plain text.
+ */
+export function decodeFileData(data: string): string {
+  const dataUrl = /^data:[^,]*?(;base64)?,/.exec(data);
+  if (dataUrl) {
+    const body = data.slice(dataUrl[0].length);
+    return dataUrl[1] ? fromBase64(body) : decodeURIComponent(body);
+  }
+  const compact = data.replace(/\s+/g, '');
+  const looksBase64 = compact.length > 0 && compact.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(compact);
+  // A real CSV contains commas and line breaks, which base64 never does.
+  if (looksBase64 && !data.includes(',')) return fromBase64(compact);
+  return data;
+}
+
+function fromBase64(b64: string): string {
+  const binary = atob(b64);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new TextDecoder('utf-8').decode(bytes);
+}

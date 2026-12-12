@@ -1,0 +1,40 @@
+modules:
+  jira:projectPage:
+    - key: fieldsignal-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: FieldSignal
+  jira:issuePanel:
+    - key: fieldsignal-issue-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: FieldSignal
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.tsx
+  - key: panel
+    path: src/frontend/issuePanel.tsx
+permissions:
+  scopes:
+    # Forge Key-Value Store for imported records, signals, decisions and settings.
+    - storage:app
+    # Read and search Jira issues as the viewing user (issue panel, history search).
+    - read:jira-work
+    # Create and remove the synthetic demo issues, and later create investigations, on explicit user action.
+    - write:jira-work
+    # Search Confluence pages in admin-approved spaces as the viewing user.
+    - search:confluence
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/d1499105-9a79-40c4-8825-cec02e4b6b0f

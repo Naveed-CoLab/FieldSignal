@@ -1,0 +1,127 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { call } from './api';
+import { Box, Button, DynamicTable, EmptyState, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import type { SignalListItem } from '../app/service';
+import { CANDIDATE_CAVEAT, conceptLabel, formatDate, stateAppearance, stateLabel, SYNTHETIC_NOTICE, triageAppearance, triageLabel } from './format';
+import { SignalDetailView } from './SignalDetail';
+
+interface SignalList {
+  signals: SignalListItem[];
+  recordCount: number;
+  syntheticOnly: boolean;
+}
+
+/** Quality Signals tab: suggested groups of records, each opening an evidence view. */
+export const SignalsTab = ({ refreshKey, siteUrl, projectKey }: { refreshKey: number; siteUrl: string; projectKey: string | null }) => {
+  const [list, setList] = useState<SignalList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setList(await call<SignalList>('listSignals'));
+    } catch (e) {
+      setError('Signals could not be loaded. Try again.');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey]);
+
+  if (selectedId) {
+    return (
+      <SignalDetailView
+        id={selectedId}
+        siteUrl={siteUrl}
+        projectKey={projectKey}
+        onBack={() => {
+          setSelectedId(null);
+          void load();
+        }}
+      />
+    );
+  }
+
+  if (error) {
+    return (
+      <SectionMessage appearance="error" title="Something went wrong">
+        <Text>{error}</Text>
+        <Button onClick={() => void load()}>Retry</Button>
+      </SectionMessage>
+    );
+  }
+  if (!list) return <Spinner size="large" label="Loading signals" />;
+
+  if (list.recordCount === 0) {
+    return (
+      <EmptyState
+        header="No complaint records yet"
+        description="Import a complaint CSV, or load the synthetic demo dataset, from the Data Import tab. Suggested signals appear here."
+      />
+    );
+  }
+
+  const head = {
+    cells: [
+      { key: 'id', content: 'Signal' },
+      { key: 'component', content: 'Component' },
+      { key: 'symptom', content: 'Shared symptom' },
+      { key: 'records', content: 'Records' },
+      { key: 'window', content: 'First / last observed' },
+      { key: 'triage', content: 'Triage priority' },
+      { key: 'state', content: 'Review state' },
+      { key: 'open', content: '' },
+    ],
+  };
+
+  const rows = list.signals.map((s) => ({
+    key: s.id,
+    cells: [
+      { key: 'id', content: <Text weight="medium">{s.id}</Text> },
+      { key: 'component', content: <Text>{s.component}</Text> },
+      {
+        key: 'symptom',
+        content:
+          <Text>{s.concepts.length > 0 ? s.concepts.map(conceptLabel).join(', ') : 'Similar wording only'}</Text>,
+      },
+      { key: 'records', content: <Text>{String(s.recordCount)}</Text> },
+      { key: 'window', content: <Text>{`${formatDate(s.firstObservedAt)} to ${formatDate(s.lastObservedAt)}`}</Text> },
+      { key: 'triage', content: <Lozenge appearance={triageAppearance(s.triagePriority)}>{triageLabel(s.triagePriority)}</Lozenge> },
+      { key: 'state', content: <Lozenge appearance={stateAppearance(s.state)}>{stateLabel(s.state)}</Lozenge> },
+      {
+        key: 'open',
+        content: (
+          <Button appearance="subtle" onClick={() => setSelectedId(s.id)}>
+            View evidence
+          </Button>
+        ),
+      },
+    ],
+  }));
+
+  return (
+    <Stack space="space.200">
+      {list.syntheticOnly && (
+        <SectionMessage appearance="warning" title="Synthetic demo data">
+          <Text>{SYNTHETIC_NOTICE}</Text>
+        </SectionMessage>
+      )}
+      <Inline spread="space-between" alignBlock="center">
+        <Heading size="medium">{`${list.signals.length} suggested signals from ${list.recordCount} records`}</Heading>
+        <Button onClick={() => void load()}>Refresh</Button>
+      </Inline>
+      <Box>
+        <Text>{CANDIDATE_CAVEAT}</Text>
+      </Box>
+      <DynamicTable
+        label="Suggested signals"
+        head={head}
+        rows={rows}
+        rowsPerPage={10}
+        emptyView={<Text>No groups were suggested. Records without a qualifying match stay as individual records.</Text>}
+      />
+    </Stack>
+  );
+};
