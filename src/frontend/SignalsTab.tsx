@@ -9,6 +9,7 @@ interface SignalList {
   signals: SignalListItem[];
   recordCount: number;
   syntheticOnly: boolean;
+  syntheticCount: number;
 }
 
 /** Quality Signals tab: suggested groups of records, each opening an evidence view. */
@@ -89,7 +90,15 @@ export const SignalsTab = ({ refreshKey, siteUrl, projectKey }: { refreshKey: nu
       { key: 'records', content: <Text>{String(s.recordCount)}</Text> },
       { key: 'window', content: <Text>{`${formatDate(s.firstObservedAt)} to ${formatDate(s.lastObservedAt)}`}</Text> },
       { key: 'triage', content: <Lozenge appearance={triageAppearance(s.triagePriority)}>{triageLabel(s.triagePriority)}</Lozenge> },
-      { key: 'state', content: <Lozenge appearance={stateAppearance(s.state)}>{stateLabel(s.state)}</Lozenge> },
+      {
+        key: 'state',
+        content: (
+          <Inline space="space.050" alignBlock="center" shouldWrap>
+            <Lozenge appearance={stateAppearance(s.state)}>{stateLabel(s.state)}</Lozenge>
+            {s.investigationKeys.length > 0 && <Text>{s.investigationKeys.join(', ')}</Text>}
+          </Inline>
+        ),
+      },
       {
         key: 'open',
         content: (
@@ -106,6 +115,11 @@ export const SignalsTab = ({ refreshKey, siteUrl, projectKey }: { refreshKey: nu
       {list.syntheticOnly && (
         <SectionMessage appearance="warning" title="Synthetic demo data">
           <Text>{SYNTHETIC_NOTICE}</Text>
+        </SectionMessage>
+      )}
+      {!list.syntheticOnly && list.syntheticCount > 0 && (
+        <SectionMessage appearance="warning" title="Includes synthetic demo records">
+          <Text>{`${list.syntheticCount} of ${list.recordCount} records are synthetic demonstration data mixed with imported files. Signals below may combine both. Remove imported data and re-import your own file to see only real records.`}</Text>
         </SectionMessage>
       )}
       <Inline spread="space-between" alignBlock="center">

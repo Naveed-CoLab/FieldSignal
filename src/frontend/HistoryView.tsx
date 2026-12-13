@@ -1,7 +1,7 @@
 import React from 'react';
 import { DynamicTable, Heading, Link, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import type { HistoryResponse, SearchState, SourceOutcome } from '../app/historySearch';
-import type { HistoryResult } from '../domain/history';
+import { isSyntheticItem, type HistoryResult } from '../domain/history';
 import { formatDate } from './format';
 
 /**
@@ -10,7 +10,6 @@ import { formatDate } from './format';
  * Wording follows docs/05: results are retrieval matches, never confirmation.
  */
 
-const SYNTHETIC_LABEL = 'fieldsignal-demo';
 
 function stateMessage(source: 'jira' | 'confluence', state: SearchState, scope: string): { appearance: 'information' | 'warning' | 'error'; text: string } | null {
   const where = source === 'jira' ? 'Jira' : 'Confluence';
@@ -52,7 +51,7 @@ const SourceSection = ({ title, source, outcome, scope, siteUrl }: { title: stri
                 {source === 'jira' ? `${r.item.id}: ${r.item.title}` : r.item.title}
               </Link>
             </Text>
-            {r.item.labels.includes(SYNTHETIC_LABEL) && <Lozenge appearance="moved">Synthetic demo content</Lozenge>}
+            {isSyntheticItem(r.item) && <Lozenge appearance="moved">Synthetic demo content</Lozenge>}
           </Stack>
         ),
       },
@@ -76,6 +75,11 @@ const SourceSection = ({ title, source, outcome, scope, siteUrl }: { title: stri
       )}
       {searched && outcome.results.length === 0 && outcome.state === 'ok' && (
         <Text>{`No accessible match found in ${scope}. This does not mean no prior work exists.`}</Text>
+      )}
+      {outcome.hiddenLowEvidence > 0 && (
+        <Text>
+          {`${outcome.hiddenLowEvidence} other ${outcome.hiddenLowEvidence === 1 ? 'item was' : 'items were'} returned by the search but ${outcome.hiddenLowEvidence === 1 ? 'shows' : 'show'} no matching symptom, wording or component, so ${outcome.hiddenLowEvidence === 1 ? 'it is' : 'they are'} not listed.`}
+        </Text>
       )}
       {outcome.results.length > 0 && (
         <DynamicTable

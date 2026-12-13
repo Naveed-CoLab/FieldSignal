@@ -1,28 +1,38 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, { Box, Button, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, useProductContext } from '@forge/react';
 import type { IssueContext } from '../app/historySearch';
+import type { LinkInvestigationResult } from '../app/investigations';
 import { call } from './api';
 import { conceptLabel, formatDate, triageAppearance, triageLabel } from './format';
 import { HistoryView } from './HistoryView';
+import { OrgContextSection } from './OrgContextSection';
 
 /**
  * FieldSignal issue panel (docs/06A_JIRA_NATIVE_EXPERIENCE.md, section 1).
  * Shows, on a Jira issue, the candidate signals and prior history that may relate to it.
  * Everything is retrieved as the viewing user when the panel opens; nothing here is precomputed.
  */
+/** What the getIssueContext resolver returns: the live context plus what people have recorded. */
+type PanelData = IssueContext & {
+  linkedSignals: { signalId: string; how: 'created' | 'linked' }[];
+  backgroundCheckedAt: string | null;
+};
+
 const Panel = () => {
   const context = useProductContext();
   const issueKey: string | undefined = context?.extension?.issue?.key;
   const siteUrl: string = context?.siteUrl ?? '';
-  const [data, setData] = useState<IssueContext | null | undefined>(undefined);
+  const [data, setData] = useState<PanelData | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [linkMessage, setLinkMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!issueKey) return;
     setData(undefined);
     setFailed(false);
     try {
-      setData(await call<IssueContext | null>('getIssueContext', { issueKey }));
+      setData(await call<PanelData | null>('getIssueContext', { issueKey }));
     } catch (e) {
       setFailed(true);
     }
@@ -31,6 +41,21 @@ const Panel = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Explicit action: record in FieldSignal that this issue covers a signal. Jira is not changed. */
+  const linkTo = async (signalId: string) => {
+    if (!issueKey) return;
+    setLinking(signalId);
+    setLinkMessage(null);
+    try {
+      const r = await call<LinkInvestigationResult>('linkInvestigation', { id: signalId, issueKey });
+      setLinkMessage(r.ok ? { ok: true, text: `This issue is now linked to signal ${signalId}. Nothing was changed in Jira.` } : { ok: false, text: r.problem });
+      if (r.ok) setData(await call<PanelData | null>('getIssueContext', { issueKey }));
+    } catch (e) {
+      setLinkMessage({ ok: false, text: 'The link was not saved. Try again.' });
+    }
+    setLinking(null);
+  };
 
   if (failed) {
     return (
@@ -55,6 +80,8 @@ const Panel = () => {
     );
   }
 
+  const linked = new Map(data.linkedSignals.map((l) => [l.signalId, l.how]));
+
   return (
     <Box padding="space.100">
       <Stack space="space.200">
@@ -73,11 +100,24 @@ const Panel = () => {
                 <Text weight="bold">{`${s.id} - ${s.component}`}</Text>
                 <Lozenge appearance={triageAppearance(s.triagePriority)}>{triageLabel(s.triagePriority)}</Lozenge>
                 <Text>{`${s.recordCount} records, ${formatDate(s.firstObservedAt)} to ${formatDate(s.lastObservedAt)}`}</Text>
+                {linked.has(s.id) ? (
+                  <Lozenge appearance="success">{linked.get(s.id) === 'created' ? 'This issue was created from this signal' : 'Linked to this issue'}</Lozenge>
+                ) : (
+                  <Button appearance="subtle" isDisabled={linking !== null} onClick={() => void linkTo(s.id)}>Link this issue to the signal</Button>
+                )}
               </Inline>
               <Text>{s.reason}</Text>
               {s.concepts.length > 0 && <Text>{`Signal symptom: ${s.concepts.map(conceptLabel).join(', ')}. Open the FieldSignal tab of the project to see the records.`}</Text>}
             </Stack>
           ))}
+          {data.linkedSignals.filter((l) => !data.relatedSignals.some((s) => s.id === l.signalId)).map((l) => (
+            <Text key={l.signalId}>{`${l.how === 'created' ? 'This issue was created from' : 'This issue is linked to'} signal ${l.signalId}. Open the FieldSignal tab of the project to see its records.`}</Text>
+          ))}
+          {linkMessage && (
+            <SectionMessage appearance={linkMessage.ok ? 'success' : 'error'}>
+              <Text>{linkMessage.text}</Text>
+            </SectionMessage>
+          )}
           {data.relatedSignals.length > 0 && <Text>A candidate signal is a suggestion for review. It is not a confirmed defect or root cause.</Text>}
         </Stack>
 
@@ -92,6 +132,8 @@ const Panel = () => {
         )}
 
         {data.history && <HistoryView history={data.history} siteUrl={siteUrl} />}
+        {data.history && <OrgContextSection history={data.history} />}
+        {data.backgroundCheckedAt && <Text>{`A background recurrence check also ran when this issue was created (${formatDate(data.backgroundCheckedAt)}). What you see above was searched just now with your own permissions.`}</Text>}
       </Stack>
     </Box>
   );

@@ -44,7 +44,7 @@ Flow:
 ### The comment is permission-safe by design
 A trigger has no user session, so the check runs as the app and cannot know what each future reader may see. Therefore the comment never contains titles, issue keys, page names, excerpts or counts. Default text:
 
-> **FieldSignal recurrence check:** possible related history was found for this issue. Open the FieldSignal panel on this issue to review what you have access to. This is a retrieval suggestion, not confirmation of the same failure mode.
+> **FieldSignal recurrence check:** possible related history was found for this issue. Open the FieldSignal panel on this issue (Apps button, then FieldSignal) to review what you have access to. This is a retrieval suggestion, not confirmation of the same failure mode.
 
 - One comment per issue. Re-runs update the stored check, not the comment thread.
 - If nothing is found, post nothing. Never comment “no prior investigation exists.”

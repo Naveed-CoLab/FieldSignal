@@ -87,7 +87,8 @@ export const SettingsTab = ({ currentProjectKey }: { currentProjectKey: string |
         <SectionMessage appearance="information">
           <Text>{RECURRENCE_COMMENT}</Text>
         </SectionMessage>
-        <HelperMessage>This setting is saved now. The automatic check itself is not built yet.</HelperMessage>
+        <Text>To show the FieldSignal panel on every work item without adding it one by one, a Jira admin opens the panel's menu (the three dots) on any work item and chooses "Show for all work items".</Text>
+        <HelperMessage>The check runs in the background when an issue is created in the project above (Jira may deliver the event up to a few minutes later). It records only whether something was found. With this switch off, nothing is posted.</HelperMessage>
       </Stack>
 
       <Inline space="space.100" alignBlock="center">

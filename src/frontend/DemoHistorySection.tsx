@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, ButtonGroup, Heading, SectionMessage, Spinner, Stack, Text } from '@forge/react';
-import type { DemoHistoryStatus, LoadDemoResult } from '../app/demoHistory';
+import type { DemoHistoryStatus, LoadDemoResult, RemoveDemoResult } from '../app/demoHistory';
 import { call } from './api';
 
 /**
@@ -45,8 +45,17 @@ export const DemoHistorySection = ({ projectKey }: { projectKey: string | null |
     setBusy('Removing synthetic issues');
     setMessage(null);
     try {
-      const r = await call<{ removed: string[]; failed: string[] }>('removeDemoHistory');
-      setMessage(r.failed.length > 0 ? { ok: false, text: `Removed ${r.removed.length}; could not remove ${r.failed.join(', ')}.` } : { ok: true, text: `Removed ${r.removed.length} synthetic issue(s).` });
+      const r = await call<RemoveDemoResult>('removeDemoHistory');
+      if (r.failed.length === 0) {
+        setMessage({ ok: true, text: `Removed ${r.removed.length} synthetic issue(s).` });
+      } else if (r.permissionDenied) {
+        setMessage({
+          ok: false,
+          text: `Jira did not allow this: you do not have the "Delete issues" permission in this project, so ${r.failed.join(', ')} ${r.failed.length === 1 ? 'was' : 'were'} not removed (${r.removed.length} removed). Ask a project admin to grant that permission or to delete the issues labelled fieldsignal-demo.`,
+        });
+      } else {
+        setMessage({ ok: false, text: `Removed ${r.removed.length}; could not remove ${r.failed.join(', ')}. Try again.` });
+      }
     } catch (e) {
       setMessage({ ok: false, text: 'The synthetic issues were not removed. Try again.' });
     }
@@ -59,7 +68,7 @@ export const DemoHistorySection = ({ projectKey }: { projectKey: string | null |
     <Stack space="space.100">
       <Heading size="small">Demo history in Jira</Heading>
       <Text>
-        {`Creates ${status?.total ?? 4} invented past investigations as Jira issues${projectKey ? ` in project ${projectKey}` : ''}, so the history search has something to find. Each one is titled "SYNTHETIC DEMO - NOT REAL CUSTOMER HISTORY", carries the label fieldsignal-demo, and can be removed here. Only the issues created by this button are ever removed.`}
+        {`Creates ${status?.total ?? 4} invented past investigations as Jira issues${projectKey ? ` in project ${projectKey}` : ''}, so the history search has something to find. Each one is titled "SYNTHETIC DEMO - NOT REAL CUSTOMER HISTORY", carries the label fieldsignal-demo, and can be removed here if you have Jira's "Delete issues" permission in the project. Only the issues created by this button are ever removed.`}
       </Text>
       {present.length > 0 && <Text>{`Present now: ${present.join(', ')}.`}</Text>}
       <ButtonGroup label="Demo history actions">

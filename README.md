@@ -4,24 +4,29 @@ Automotive Quality Investigation Intelligence for Jira — an Atlassian Forge ap
 
 The specification is in [`docs/`](docs/00_README.md) (V2.3). This repository implements it.
 
-## Status (11 December 2026)
+## Status (13 December 2026)
+
+"Checked live" means exercised in the real app on the Codegeist development site `one-atlas-isio.atlassian.net` (project AUTO).
 
 | Part | State |
 |---|---|
 | Domain engine (`src/domain`) | Built and tested |
 | Application service and storage (`src/app`, `src/storage`) | Built and tested (Forge Key-Value Store, chunked) |
-| Synthetic demo dataset (`datasets/demo`) | Built |
-| Forge app (`manifest.yml`, `src/resolvers`, `src/frontend`) | Generated from the official `jira-project-page-ui-kit` template; project page with Quality Signals, Data Import and Settings tabs, plus an issue panel |
-| Deployment | Deployed to the **development** environment, version 3.0.0 (`forge lint` clean; reported eligible for Runs on Atlassian) |
-| Installation | Installed in Jira and Confluence on the developer site with scopes `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence` |
-| History search (`src/app/historySearch.ts`, `src/atlassian/client.ts`) | Built and tested; checked in Jira against four synthetic past investigations. Runs as the viewing user |
-| Issue panel (`src/frontend/issuePanel.tsx`) | Built; checked on one issue in Jira: related signal, missing-component prompt, prior investigations excluding the issue itself |
-| Confluence search | Built and unit-tested; **not exercised against real pages** (no spaces configured, no demo pages created yet) |
-| CSV upload through the file picker | **Not yet tried with a real file** — only the "Load synthetic demo dataset" path has been exercised in Jira |
-| Recurrence trigger and comment, Rovo agent, create/link investigation, synthetic Confluence demo pages | Not started |
+| CSV import, signals, evidence view, review, settings | Checked live, including a real file upload and bad files |
+| History search in Jira and Confluence (`src/app/historySearch.ts`) | Checked live. Runs as the viewing user; results with no matching evidence are hidden and counted |
+| Issue panel (`src/frontend/issuePanel.tsx`) | Checked live: related signal, link button, prior investigations, background-check note |
+| Create or link a Jira investigation from a signal (`src/app/investigations.ts`) | Checked live: preview, cancel, create (AUTO-6), link, unlink, unknown-key error |
+| Recurrence check on new work items (`src/app/recurrence.ts`, `src/triggers`) | Checked live: fired about four seconds after creation; one comment on a matching issue, none on an unrelated one, none while switched off |
+| Rovo agent (`src/rovo`, `src/app/agentActions.ts`) | All seven actions checked live in Rovo chat, including `who-has-context`. All read-only; `prepare-investigation` returns a draft and writes nothing |
+| Teamwork Graph "Who has context?" (`src/app/orgContext.ts`) | Checked live in the signal view and through the Rovo agent: person, recorded connections and teams returned from the graph as the viewing user. Not checked in the issue panel (same component) or with a second user |
+| MCP server (`rovo:mcp`, seven read-only tools) | Deployed and registered: Atlassian Administration shows the app's tools, with external exposure off (the default). **Not yet called by an MCP client or a Rovo Studio agent** |
+| Synthetic Confluence demo pages (`src/app/demoPages.ts`) | Checked live in space ENGS: create (3 pages), second click creates none, remove (only those 3), re-create. The history search then lists the 8D and FMEA pages and hides the unrelated control plan |
+| Deployment | **Development** environment, version 4.1.0, installed in Jira and Confluence on the development site. **Production** environment, version 2.0.0, deployed on 13 December 2026 from the same code; it is not installed anywhere and has not been run. No judge installation link yet |
 | Labelled pair benchmark and calibration run | Not started; the engine runs with an uncalibrated threshold, labelled as such |
 
-104 automated tests pass. They cover the engine, service and storage; the UI has no automated tests.
+Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:space:confluence`, `write:page:confluence`, `delete:page:confluence`.
+
+153 automated tests pass. They cover the engine, the services, the agent actions, the Teamwork Graph queries and the demo loaders; the UI has no automated tests.
 
 ## What the domain engine does
 
@@ -56,10 +61,13 @@ npm run typecheck
 
 ## Next steps
 
-1. Upload a real CSV through the file picker and confirm the decoded content imports correctly.
-2. Synthetic Confluence demo pages, then check Confluence search against them.
-3. Create or link an investigation from a signal, with explicit confirmation.
-4. Recurrence trigger and its permission-safe comment; Rovo agent; then stretch and bonus items.
+1. Call the MCP tools from a client (a custom agent in Rovo Studio, or an external client after a site admin enables the tools).
+2. Create the installation link (Developer Console > FieldSignal > Distribution > Sharing), install the production app once from that link and repeat the judge steps in `docs/15_DEVPOST_SUBMISSION.md`.
+3. Record the demo video (`docs/14_DEMO_VIDEO_SCRIPT.md`) and submit (`docs/15_DEVPOST_SUBMISSION.md`).
+
+The FieldSignal panel appears on a work item after it is added from the Apps button; a Jira admin can choose "Show for all work items" in the panel menu.
+
+In company-managed Jira projects the FieldSignal tab is not shown by default: add it from the "+" at the end of the project's tab bar.
 
 Run every `forge` command from your own terminal. Deploys take a few minutes.
 

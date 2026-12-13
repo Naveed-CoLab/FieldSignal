@@ -42,6 +42,12 @@ export interface AtlassianPort {
 export interface SourceOutcome {
   state: SearchState;
   results: HistoryResult[];
+  /**
+   * Items the search returned that show no matching evidence (no shared symptom concept,
+   * negligible wording overlap, no component match). They are hidden, and counted here,
+   * so an unrelated page is never presented as related history.
+   */
+  hiddenLowEvidence: number;
   /** The exact queries that were run, kept for an auditable explanation. */
   queries: string[];
 }
@@ -72,16 +78,30 @@ async function runQueries(
   queries: string[],
   run: (q: string, max: number) => Promise<PortSearchResult>,
 ): Promise<{ candidates: HistoryCandidate[]; states: PortSearchResult['state'][] }> {
+  // The bounded queries run at the same time: the issue panel must stay responsive.
+  const results = await Promise.all(queries.slice(0, MAX_QUERIES_PER_SOURCE).map((q) => run(q, RESULTS_PER_QUERY)));
   const seen = new Map<string, HistoryCandidate>();
-  const states: PortSearchResult['state'][] = [];
-  for (const q of queries.slice(0, MAX_QUERIES_PER_SOURCE)) {
-    const result = await run(q, RESULTS_PER_QUERY);
-    states.push(result.state);
-    for (const c of result.candidates) if (!seen.has(c.id)) seen.set(c.id, c);
-    // A denial or rate limit will not improve by sending more queries.
-    if (result.state === 'denied' || result.state === 'rate_limited' || result.state === 'unavailable') break;
-  }
-  return { candidates: [...seen.values()], states };
+  for (const result of results) for (const c of result.candidates) if (!seen.has(c.id)) seen.set(c.id, c);
+  return { candidates: [...seen.values()], states: results.map((r) => r.state) };
+}
+
+/** Minimum wording relevance for a result with no shared concept and no component match to be shown. */
+const TEXT_EVIDENCE_FLOOR = 0.15;
+
+/**
+ * A retrieved item is shown only when something actually connects it to the query:
+ * a shared symptom concept, real wording overlap, or a component match.
+ * Date and document type alone are not evidence of relevance.
+ */
+export function hasMatchingEvidence(r: HistoryResult): boolean {
+  if (r.sharedConcepts.length > 0) return true;
+  if ((r.features.text ?? 0) >= TEXT_EVIDENCE_FLOOR) return true;
+  return r.componentEvidence !== null && r.componentEvidence.relation !== 'mismatch';
+}
+
+function outcome(state: SearchState, ranked: HistoryResult[], queries: string[]): SourceOutcome {
+  const shown = ranked.filter(hasMatchingEvidence);
+  return { state, results: shown.slice(0, MAX_RESULTS_SHOWN), hiddenLowEvidence: ranked.length - shown.length, queries };
 }
 
 export interface HistoryRequest {
@@ -106,24 +126,25 @@ export async function findHistory(port: AtlassianPort, config: AppConfig, reques
   });
   const cql = buildCql(variants, { spaceKeys: config.confluenceSpaceKeys });
 
-  let jira: SourceOutcome;
-  if (projectKeys.length === 0 || jql.length === 0) {
-    jira = { state: 'not_configured', results: [], queries: [] };
-  } else {
+  const notConfigured: SourceOutcome = { state: 'not_configured', results: [], hiddenLowEvidence: 0, queries: [] };
+
+  const searchJira = async (): Promise<SourceOutcome> => {
+    if (projectKeys.length === 0 || jql.length === 0) return notConfigured;
     const { candidates, states } = await runQueries(jql, (q, max) => port.searchIssues(q, max));
     const excluded = new Set(request.excludeIssueKeys);
     const ranked = rankHistory(query, candidates.filter((c) => !excluded.has(c.id)));
-    jira = { state: worst(states, candidates.length > 0), results: ranked.slice(0, MAX_RESULTS_SHOWN), queries: jql.slice(0, MAX_QUERIES_PER_SOURCE) };
-  }
+    return outcome(worst(states, candidates.length > 0), ranked, jql.slice(0, MAX_QUERIES_PER_SOURCE));
+  };
 
-  let confluence: SourceOutcome;
-  if (cql.length === 0) {
-    confluence = { state: 'not_configured', results: [], queries: [] };
-  } else {
+  const searchConfluence = async (): Promise<SourceOutcome> => {
+    if (cql.length === 0) return notConfigured;
     const { candidates, states } = await runQueries(cql, (q, max) => port.searchPages(q, max));
     const ranked = rankHistory({ ...query, relevantIssueTypes: [] }, candidates);
-    confluence = { state: worst(states, candidates.length > 0), results: ranked.slice(0, MAX_RESULTS_SHOWN), queries: cql.slice(0, MAX_QUERIES_PER_SOURCE) };
-  }
+    return outcome(worst(states, candidates.length > 0), ranked, cql.slice(0, MAX_QUERIES_PER_SOURCE));
+  };
+
+  // Jira and Confluence are searched at the same time.
+  const [jira, confluence] = await Promise.all([searchJira(), searchConfluence()]);
 
   return {
     jira,

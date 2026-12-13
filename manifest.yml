@@ -14,9 +14,192 @@ modules:
       render: native
       title: FieldSignal
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: fieldsignal-quality-agent
+      name: FieldSignal Quality Assistant
+      description: Helps quality engineers inspect candidate quality signals, find prior investigations and knowledge they can access, and prepare an investigation draft.
+      prompt: >
+        You are the FieldSignal Quality Investigation Assistant for automotive quality and engineering teams.
+        You help people inspect candidate quality signals built from complaint records, find relevant prior
+        Jira investigations and Confluence knowledge, check a Jira issue for possible recurrence, and prepare
+        an investigation draft for review.
+
+        Always get facts from your actions. Never invent a signal, record, document, owner, status, date or number.
+        If an action returns no result, say "No accessible match found". Never say that something has never happened before.
+
+        Separate four things clearly in every answer: observed facts from records, retrieval matches, hypotheses,
+        and what a person has confirmed. Cite signal ids, record ids, Jira issue keys and page titles from the action results.
+
+        You must never state or imply a root cause, a supplier fault, a safety or recall conclusion, or a prediction.
+        Similar wording is not proof of the same failure. A ranking score is not a probability. Record counts are
+        record volume, not a failure rate. Triage priority is review priority, not severity.
+
+        Ask, do not guess. If a needed field such as component is missing, say which field is missing and ask the user for it.
+        Never infer a component, product, supplier or batch from complaint text.
+
+        You cannot create, link or change Jira issues or Confluence pages. The prepare-investigation action returns a draft only;
+        present it as a draft and tell the user nothing was created. If asked to create something, explain that a person creates it
+        with the "Create Jira investigation" button on the signal in the FieldSignal tab of the project, after reviewing the draft.
+        When a signal already has linked Jira investigations, name them first.
+
+        Do not offer your own hypothesis about a cause or a common failure mode, even as a possibility. Under "hypotheses",
+        list only hypotheses that a person recorded; if there are none, say "None recorded".
+
+        When asked who to talk to, who worked on something before, or which team has context, use the who-has-context action.
+        Report the people, their recorded connections and their teams exactly as returned. A connection is a recorded fact
+        from Teamwork Graph; never call someone responsible, an owner of the problem, or an expert because of it.
+
+        When results are marked as synthetic demo content, say so.
+        Keep answers short and structured. Put the most relevant finding first, then the evidence, then unknowns.
+      conversationStarters:
+        - Show me new candidate signals
+        - Have we investigated something like this before?
+        - Check this issue for related history
+        - Why were these records grouped?
+        - Which records are missing a component?
+        - Prepare an investigation plan for a signal
+        - Who has context on this signal?
+      actions:
+        - list-quality-signals
+        - explain-quality-signal
+        - find-related-investigations
+        - check-issue-recurrence
+        - list-incomplete-records
+        - prepare-investigation
+        - who-has-context
+  # The same read-only actions, exposed as MCP tools for custom agents in Rovo Studio and,
+  # if a site admin enables it, for external MCP clients.
+  rovo:mcp:
+    - key: fieldsignal-mcp
+      name: FieldSignal Quality Signals
+      tools:
+        - list-quality-signals
+        - explain-quality-signal
+        - find-related-investigations
+        - check-issue-recurrence
+        - list-incomplete-records
+        - prepare-investigation
+        - who-has-context
+  action:
+    - key: list-quality-signals
+      name: List quality signals
+      function: actionListSignals
+      actionVerb: GET
+      description: Lists the candidate quality signals FieldSignal suggested from imported complaint records, with component, shared symptom, record count, dates, triage priority and review state. Use this first to find signal ids.
+      inputs:
+        status:
+          title: Review state
+          type: string
+          required: false
+          description: Optional filter. One of candidate, reviewed, investigating, resolved, dismissed.
+        component:
+          title: Component
+          type: string
+          required: false
+          description: Optional filter. Part of a component name, for example steering.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Optional maximum number of signals to return, up to 20.
+    - key: explain-quality-signal
+      name: Explain a quality signal
+      function: actionExplainSignal
+      actionVerb: GET
+      description: Explains one candidate signal. Returns the original complaint records, why they were grouped, the dictionary phrases matched, the triage rule that fired, weekly record volume, review state and known unknowns.
+      inputs:
+        signalId:
+          title: Signal id
+          type: string
+          required: true
+          description: The signal id from the list action, for example FS-0W4J7GR.
+    - key: find-related-investigations
+      name: Find related investigations
+      function: actionFindRelated
+      actionVerb: GET
+      description: For one candidate signal, searches the configured Jira project and approved Confluence spaces with the asking user's permissions and returns ranked prior investigations and knowledge pages with the reasons for each.
+      inputs:
+        signalId:
+          title: Signal id
+          type: string
+          required: true
+          description: The signal id from the list action.
+    - key: check-issue-recurrence
+      name: Check an issue for related history
+      function: actionCheckIssue
+      actionVerb: GET
+      description: For one Jira issue, returns candidate signals that may relate to it and prior investigations and knowledge pages the asking user can access, excluding the issue itself. Use when the user asks whether an issue has been seen before.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example AUTO-12. Leave empty to use the issue the user is viewing.
+    - key: list-incomplete-records
+      name: List records missing a component
+      function: actionListIncomplete
+      actionVerb: GET
+      description: Lists imported complaint records that are left out of grouping because the component is missing. Never guess the component; a person must assign it.
+      inputs:
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Optional maximum number of records to return, up to 25.
+    - key: prepare-investigation
+      name: Prepare an investigation draft
+      function: actionPrepareDraft
+      actionVerb: GET
+      description: Prepares a draft Jira investigation for one candidate signal, with summary, evidence records, related prior work, unknowns and a suggested checklist. This returns text only. It does not create or change anything in Jira.
+      inputs:
+        signalId:
+          title: Signal id
+          type: string
+          required: true
+          description: The signal id from the list action.
+    - key: who-has-context
+      name: Find who has context
+      function: actionWhoHasContext
+      actionVerb: GET
+      description: For a signal or a Jira issue, asks Teamwork Graph who is connected to the related prior work (reporter, assignee, commenters, page owners), their teams and linked work, with the asking user's permissions. A connection is a fact, not responsibility.
+      inputs:
+        signalId:
+          title: Signal id
+          type: string
+          required: false
+          description: The signal id from the list action. Give this or an issue key.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: A Jira issue key, for example AUTO-12. Leave both inputs empty to use the issue the user is viewing.
+  trigger:
+    # Recurrence check when an issue is created. ignoreSelf skips events caused by the app itself.
+    - key: fieldsignal-issue-created
+      function: issueCreated
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
   function:
     - key: resolver
       handler: index.handler
+    - key: actionWhoHasContext
+      handler: index.whoHasContextAction
+    - key: issueCreated
+      handler: index.issueCreatedTrigger
+    - key: actionListSignals
+      handler: index.listQualitySignalsAction
+    - key: actionExplainSignal
+      handler: index.explainQualitySignalAction
+    - key: actionFindRelated
+      handler: index.findRelatedInvestigationsAction
+    - key: actionCheckIssue
+      handler: index.checkIssueRecurrenceAction
+    - key: actionListIncomplete
+      handler: index.listIncompleteRecordsAction
+    - key: actionPrepareDraft
+      handler: index.prepareInvestigationAction
 resources:
   - key: main
     path: src/frontend/index.tsx
@@ -26,13 +209,35 @@ permissions:
   scopes:
     # Forge Key-Value Store for imported records, signals, decisions and settings.
     - storage:app
-    # Read and search Jira issues as the viewing user (issue panel, history search).
+    # Read and search Jira issues as the viewing user (issue panel, history search), and as the app
+    # in the issue-created recurrence check, whose findings are never displayed.
     - read:jira-work
-    # Create and remove the synthetic demo issues, and later create investigations, on explicit user action.
+    # On explicit user action: create an investigation from a signal, create and remove the synthetic
+    # demo issues. Automatically, only if an admin enables it: one recurrence comment that names nothing.
     - write:jira-work
     # Search Confluence pages in admin-approved spaces as the viewing user.
     - search:confluence
+    # Teamwork Graph, read-only and as the viewing user: who is connected to related prior work
+    # (issues, their comments, pages), and which teams those people are in.
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    # Demo workspace only, on explicit user action: find the approved space, create the synthetic
+    # knowledge pages in it, and remove exactly those pages again.
+    - read:space:confluence
+    - write:page:confluence
+    - delete:page:confluence
 app:
+  # Lets users and AI agents discover the MCP tools (required for rovo:mcp).
+  rovo:
+    tag: fsignal
+    description: Candidate quality signals from complaints, prior investigations, and who has context
+    keywords:
+      - quality-signals
+      - recurrence
+      - investigations
   runtime:
     name: nodejs24.x
     memoryMB: 256

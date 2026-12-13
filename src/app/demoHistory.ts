@@ -13,7 +13,8 @@ export interface DemoIssuePort {
     { ok: true; key: string } | { ok: false; status: number; message: string }
   >;
   exists(key: string): Promise<boolean>;
-  remove(key: string): Promise<boolean>;
+  /** status is the HTTP status from Jira; 403 means the user lacks Jira's "Delete issues" permission. */
+  remove(key: string): Promise<{ ok: boolean; status: number }>;
 }
 
 const KEY = 'demo:jiraIssues';
@@ -71,19 +72,29 @@ export async function loadDemoHistory(kv: KeyValue, port: DemoIssuePort, project
 }
 
 /** Deletes only the issues recorded by loadDemoHistory. */
-export async function removeDemoHistory(kv: KeyValue, port: DemoIssuePort): Promise<{ removed: string[]; failed: string[] }> {
+export interface RemoveDemoResult {
+  removed: string[];
+  failed: string[];
+  /** True when Jira refused because the user lacks the "Delete issues" permission in the project. */
+  permissionDenied: boolean;
+}
+
+export async function removeDemoHistory(kv: KeyValue, port: DemoIssuePort): Promise<RemoveDemoResult> {
   const created: Created = { ...((await kv.get<Created>(KEY)) ?? {}) };
   const removed: string[] = [];
   const failed: string[] = [];
+  let permissionDenied = false;
   for (const [ref, key] of Object.entries(created)) {
-    if (await port.remove(key)) {
+    const result = await port.remove(key);
+    if (result.ok) {
       removed.push(key);
       delete created[ref];
     } else {
       failed.push(key);
+      if (result.status === 401 || result.status === 403) permissionDenied = true;
     }
   }
   if (Object.keys(created).length === 0) await kv.delete(KEY);
   else await kv.set(KEY, created);
-  return { removed, failed };
+  return { removed, failed, permissionDenied };
 }

@@ -3,6 +3,7 @@ import { call } from './api';
 import { Button, ButtonGroup, DynamicTable, FilePicker, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { ImportResult, ImportSummary } from '../app/service';
 import { DemoHistorySection } from './DemoHistorySection';
+import { DemoPagesSection } from './DemoPagesSection';
 import { formatDate, shortRecordId, SYNTHETIC_NOTICE } from './format';
 
 interface IncompleteRecord {
@@ -113,7 +114,7 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
         <Stack space="space.200">
           <SectionMessage appearance={summary.rejectedCount > 0 ? 'warning' : 'success'} title={`Import finished: ${summary.fileName}`}>
             <Text>
-              {`${summary.totalRows} rows read. ${summary.acceptedCount} accepted, ${summary.duplicateCount} duplicates skipped, ${summary.rejectedCount} rejected.`}
+              {`${summary.totalRows} rows read. ${summary.acceptedCount} accepted, ${summary.duplicateCount} ${summary.duplicateCount === 1 ? 'duplicate' : 'duplicates'} skipped, ${summary.rejectedCount} rejected.`}
             </Text>
             {summary.ungroupedMissingComponent > 0 && (
               <Text>{`${summary.ungroupedMissingComponent} accepted records have no component and stay ungrouped until someone assigns one.`}</Text>
@@ -215,6 +216,8 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
       )}
 
       <DemoHistorySection projectKey={projectKey} />
+
+      <DemoPagesSection />
 
       <Stack space="space.100">
         <Heading size="small">Remove imported data</Heading>

@@ -37,7 +37,13 @@ export interface HistoryCandidate {
   date: string | null;
   /** Confluence space name or Jira project key, for display. */
   container: string | null;
+  /** Numeric Jira issue id or Confluence page id, used to look the item up in Teamwork Graph. */
+  graphId?: string;
 }
+
+/** True for content FieldSignal created as synthetic demonstration history (label or title prefix). */
+export const isSyntheticItem = (item: Pick<HistoryCandidate, 'labels' | 'title'>): boolean =>
+  item.labels.includes('fieldsignal-demo') || item.title.toUpperCase().startsWith('SYNTHETIC DEMO');
 
 export interface HistoryQuery {
   /** Member complaint texts of a signal, or a Jira issue's summary and description. */

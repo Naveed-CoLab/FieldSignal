@@ -73,7 +73,7 @@ export function buildCql(variants: QueryVariants, scope: ConfluenceScope): strin
  */
 export const RECURRENCE_COMMENT =
   'FieldSignal recurrence check: possible related history was found for this issue. ' +
-  'Open the FieldSignal panel on this issue to review what you have access to. ' +
+  'Open the FieldSignal panel on this issue (Apps button, then FieldSignal) to review what you have access to. ' +
   'This is a retrieval suggestion, not confirmation of the same failure mode.';
 
 /** Guard used by tests and by the comment writer: the comment may not carry identifying detail. */

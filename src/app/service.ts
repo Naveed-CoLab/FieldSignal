@@ -41,6 +41,20 @@ export interface ReviewDecision {
   decidedAt: string;
 }
 
+/**
+ * A Jira issue that a person created from, or linked to, a signal.
+ * Signal ids change when an import adds records to a group, so the link also keeps the
+ * member record ids it was made for and is matched to current signals by overlap.
+ */
+export interface InvestigationLink {
+  issueKey: string;
+  signalId: string;
+  memberIds: string[];
+  how: 'created' | 'linked';
+  actorAccountId: string;
+  at: string;
+}
+
 export interface ImportSummary {
   importId: string;
   fileName: string;
@@ -74,12 +88,19 @@ export interface SignalListItem {
   triageRule: string;
   lowCohesion: boolean;
   state: ReviewState;
+  /** Jira issues a person created from or linked to this signal. */
+  investigationKeys: string[];
 }
 
 export interface SignalDetail {
   group: SuggestedGroup;
   state: ReviewState;
   decision: ReviewDecision | null;
+  investigations: InvestigationLink[];
+  /** True when every record in the signal is synthetic demonstration data. */
+  synthetic: boolean;
+  /** How many of the signal's records are synthetic demonstration data. */
+  syntheticCount: number;
   records: (SourceRecord & { id: string; concepts: ConceptMatch[] })[];
   borderlineRecords: (SourceRecord & { id: string })[];
   trend: WeekBucket[];
@@ -92,7 +113,19 @@ const KEY = {
   signals: 'signals',
   imports: 'imports',
   decisions: 'decisions',
+  investigations: 'investigations',
 } as const;
+
+const MAX_LINKS = 500;
+
+/** A link applies to a group when at least half of the records it was made for are still in it. */
+function linkApplies(link: InvestigationLink, group: SuggestedGroup): boolean {
+  if (link.signalId === group.id) return true;
+  if (link.memberIds.length === 0) return false;
+  const members = new Set(group.memberIds);
+  const kept = link.memberIds.filter((id) => members.has(id)).length;
+  return kept * 2 >= link.memberIds.length;
+}
 
 /** Sources whose records are synthetic demo data. */
 const SYNTHETIC_SOURCES = new Set(['SYNTHETIC_DEMO']);
@@ -213,8 +246,8 @@ export class FieldSignalService {
     return (await this.kv.get<Record<string, ReviewDecision>>(KEY.decisions)) ?? {};
   }
 
-  async listSignals(): Promise<{ signals: SignalListItem[]; recordCount: number; syntheticOnly: boolean }> {
-    const [groups, decisions, all] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll()]);
+  async listSignals(): Promise<{ signals: SignalListItem[]; recordCount: number; syntheticOnly: boolean; syntheticCount: number }> {
+    const [groups, decisions, all, links] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll(), this.investigationLinks()]);
     return {
       signals: groups.map((g) => ({
         id: g.id,
@@ -227,14 +260,16 @@ export class FieldSignalService {
         triageRule: g.triage.rule,
         lowCohesion: g.lowCohesion,
         state: decisions[g.id]?.state ?? 'candidate',
+        investigationKeys: links.filter((l) => linkApplies(l, g)).map((l) => l.issueKey),
       })),
       recordCount: all.length,
       syntheticOnly: all.length > 0 && all.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
+      syntheticCount: all.filter((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)).length,
     };
   }
 
   async getSignal(id: string): Promise<SignalDetail | null> {
-    const [groups, decisions, all] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll()]);
+    const [groups, decisions, all, links] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll(), this.investigationLinks()]);
     const group = groups.find((g) => g.id === id);
     if (!group) return null;
     const byId = new Map(all.map((r) => [recordId(r), r]));
@@ -249,6 +284,9 @@ export class FieldSignalService {
       group,
       state: decisions[id]?.state ?? 'candidate',
       decision: decisions[id] ?? null,
+      investigations: links.filter((l) => linkApplies(l, group)),
+      synthetic: members.length > 0 && members.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
+      syntheticCount: members.filter((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)).length,
       records: members.map((r) => ({ ...r, id: recordId(r), concepts: extractConcepts(r.complaintTextOriginal) })),
       borderlineRecords: pick(group.borderlineIds).map((r) => ({ ...r, id: recordId(r) })),
       trend: weeklyCounts(members.map((r) => r.observedAt)),
@@ -275,6 +313,45 @@ export class FieldSignalService {
     return { ok: true };
   }
 
+  // ---- investigations linked to signals ----------------------------------------
+
+  async investigationLinks(): Promise<InvestigationLink[]> {
+    return (await this.kv.get<InvestigationLink[]>(KEY.investigations)) ?? [];
+  }
+
+  /** Signals (by current id) that an issue was created from or linked to. */
+  async signalsForIssue(issueKey: string): Promise<{ signalId: string; how: InvestigationLink['how'] }[]> {
+    const [groups, links] = await Promise.all([this.signals.readAll(), this.investigationLinks()]);
+    const mine = links.filter((l) => l.issueKey === issueKey);
+    const out: { signalId: string; how: InvestigationLink['how'] }[] = [];
+    for (const g of groups) {
+      const link = mine.find((l) => linkApplies(l, g));
+      if (link) out.push({ signalId: g.id, how: link.how });
+    }
+    return out;
+  }
+
+  /** Record that an issue belongs to a signal. Returns false when that pair is already recorded. */
+  async addInvestigationLink(signalId: string, issueKey: string, how: InvestigationLink['how'], actorAccountId: string): Promise<boolean> {
+    const [groups, links] = await Promise.all([this.signals.readAll(), this.investigationLinks()]);
+    const group = groups.find((g) => g.id === signalId);
+    if (!group) return false;
+    if (links.some((l) => l.issueKey === issueKey && linkApplies(l, group))) return false;
+    const link: InvestigationLink = { issueKey, signalId, memberIds: group.memberIds, how, actorAccountId, at: this.now().toISOString() };
+    await this.kv.set(KEY.investigations, [link, ...links].slice(0, MAX_LINKS));
+    return true;
+  }
+
+  /** Forget a link. This never touches the Jira issue itself. */
+  async removeInvestigationLink(signalId: string, issueKey: string): Promise<boolean> {
+    const [groups, links] = await Promise.all([this.signals.readAll(), this.investigationLinks()]);
+    const group = groups.find((g) => g.id === signalId);
+    const kept = links.filter((l) => !(l.issueKey === issueKey && (l.signalId === signalId || (group !== undefined && linkApplies(l, group)))));
+    if (kept.length === links.length) return false;
+    await this.kv.set(KEY.investigations, kept);
+    return true;
+  }
+
   /** Records that could not be grouped because a required field is missing. Never guessed. */
   async listIncompleteRecords(limit = 50): Promise<{ id: string; sourceRecordId: string; observedAt: string; text: string }[]> {
     const all = await this.records.readAll();
@@ -290,6 +367,8 @@ export class FieldSignalService {
     await this.signals.clear();
     await this.kv.delete(KEY.decisions);
     await this.kv.delete(KEY.imports);
+    // Links point at signals that no longer exist. The Jira issues themselves are left alone.
+    await this.kv.delete(KEY.investigations);
   }
 }
 

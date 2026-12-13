@@ -4,6 +4,8 @@ import { Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Label, BarChar
 import type { HistoryResponse } from '../app/historySearch';
 import type { ReviewState, SignalDetail } from '../app/service';
 import { HistoryView } from './HistoryView';
+import { InvestigationSection } from './InvestigationSection';
+import { OrgContextSection } from './OrgContextSection';
 import { CANDIDATE_CAVEAT, conceptLabel, formatDate, shortRecordId, stateAppearance, stateLabel, triageAppearance, triageLabel } from './format';
 
 /** Evidence view for one suggested signal: what was grouped, why, and the human review controls. */
@@ -206,7 +208,10 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
           </SectionMessage>
         )}
         {history !== undefined && history !== 'loading' && history !== 'failed' && <HistoryView history={history} siteUrl={siteUrl} />}
+        {history !== undefined && history !== 'loading' && history !== 'failed' && <OrgContextSection history={history} />}
       </Stack>
+
+      <InvestigationSection detail={detail} siteUrl={siteUrl} projectKey={projectKey} onChanged={load} />
 
       <Box>
         <Stack space="space.100">

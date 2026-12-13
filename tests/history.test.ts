@@ -197,6 +197,31 @@ describe('findHistory', () => {
     expect(limited.jira.state).toBe('rate_limited');
   });
 
+  it('hides retrieved items that show no matching evidence, and counts them', async () => {
+    const unrelated = [
+      candidate({ source: 'confluence', id: 'p-1', title: 'Dashloop Synchronization Architecture', path: '/wiki/p-1', text: 'Overview of the synchronization service, queues and deployment topology.', typeName: 'page', container: 'QUAL' }),
+      candidate({ source: 'confluence', id: 'p-2', title: 'Logistics Suite', path: '/wiki/p-2', text: 'Team home page with links to roadmaps and release calendars.', typeName: 'page', container: 'QUAL' }),
+    ];
+    const res = await findHistory(new FakePort(demoJira, [...demoPages, ...unrelated]), CONFIG, { query: QUERY, excludeIssueKeys: [], fallbackProjectKey: null });
+    const titles = res.confluence.results.map((r) => r.item.title);
+    expect(titles).not.toContain('Dashloop Synchronization Architecture');
+    expect(titles).not.toContain('Logistics Suite');
+    expect(res.confluence.hiddenLowEvidence).toBeGreaterThanOrEqual(2);
+    expect(res.confluence.results[0]!.item.title).toMatch(/8D Report/);
+    // Every item that is shown has something that connects it to the query.
+    for (const r of [...res.jira.results, ...res.confluence.results]) {
+      expect(r.sharedConcepts.length > 0 || (r.features.text ?? 0) >= 0.15 || (r.componentEvidence !== null && r.componentEvidence.relation !== 'mismatch')).toBe(true);
+    }
+  });
+
+  it('reports an empty result honestly when everything retrieved was unrelated', async () => {
+    const unrelated = [candidate({ source: 'confluence', id: 'p-1', title: 'Engineering Support', path: '/wiki/p-1', text: 'How to raise a support request with the platform team.', typeName: 'page', container: 'QUAL' })];
+    const res = await findHistory(new FakePort([], unrelated), CONFIG, { query: QUERY, excludeIssueKeys: [], fallbackProjectKey: null });
+    expect(res.confluence.results).toEqual([]);
+    expect(res.confluence.hiddenLowEvidence).toBe(1);
+    expect(res.confluence.state).toBe('ok');
+  });
+
   it('never returns an excluded issue', async () => {
     const res = await findHistory(new FakePort(demoJira, []), CONFIG, { query: QUERY, excludeIssueKeys: ['KAN-1'], fallbackProjectKey: null });
     expect(res.jira.results.map((r) => r.item.id)).not.toContain('KAN-1');
@@ -269,7 +294,8 @@ describe('demo history loader', () => {
         return store.has(key);
       },
       async remove(key) {
-        return store.delete(key) || true;
+        store.delete(key);
+        return { ok: true, status: 204 };
       },
     };
     return { port, store };
@@ -310,11 +336,32 @@ describe('demo history loader', () => {
     const port: DemoIssuePort = {
       create: async () => (++calls === 2 ? { ok: false, status: 400, message: 'bad issue type' } : { ok: true, key: `KAN-${calls}` }),
       exists: async () => true,
-      remove: async () => true,
+      remove: async () => ({ ok: true, status: 204 }),
     };
     const result = await loadDemoHistory(kv, port, 'KAN', 'Nope');
     expect(result.failed).toHaveLength(1);
     expect(result.failed[0]!.message).toMatch(/400/);
     expect((await demoHistoryStatus(kv)).issueKeys).toHaveLength(DEMO_HISTORY.jiraIssues.length - 1);
+  });
+
+  it('says so when Jira refuses the delete for lack of permission, and keeps tracking the issues', async () => {
+    const kv = new MemoryKeyValue();
+    const { port } = fakeDemoPort();
+    await loadDemoHistory(kv, port, 'KAN', 'Task');
+    const forbidden: DemoIssuePort = { ...port, remove: async () => ({ ok: false, status: 403 }) };
+    const result = await removeDemoHistory(kv, forbidden);
+    expect(result.removed).toEqual([]);
+    expect(result.failed).toHaveLength(DEMO_HISTORY.jiraIssues.length);
+    expect(result.permissionDenied).toBe(true);
+    // Still tracked, so a later attempt by someone with permission can remove them.
+    expect((await demoHistoryStatus(kv)).issueKeys).toHaveLength(DEMO_HISTORY.jiraIssues.length);
+  });
+
+  it('does not blame permissions for another kind of failure', async () => {
+    const kv = new MemoryKeyValue();
+    const { port } = fakeDemoPort();
+    await loadDemoHistory(kv, port, 'KAN', 'Task');
+    const broken: DemoIssuePort = { ...port, remove: async () => ({ ok: false, status: 500 }) };
+    expect((await removeDemoHistory(kv, broken)).permissionDenied).toBe(false);
   });
 });
