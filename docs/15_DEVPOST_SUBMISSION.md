@@ -64,7 +64,7 @@ Organisational context is two things: the documents and the people. Text search 
 Forge, UI Kit, Forge Key-Value Store, Jira REST API v3, Confluence REST API, Teamwork Graph API, Rovo agent, Rovo MCP, TypeScript, Vitest.
 
 ## Installation link
-`<paste the link from Developer Console > FieldSignal > Distribution > Sharing>`
+Paste the link saved in `INSTALL_LINK.txt` (kept out of the repository). It covers Jira and Confluence.
 
 ## Demo video
 `<paste the public YouTube link>`

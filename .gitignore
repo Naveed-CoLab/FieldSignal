@@ -11,3 +11,6 @@ coverage/
 /.forge/
 .DS_Store
 Thumbs.db
+
+# The installation link is shared with judges, not published in the repository.
+INSTALL_LINK.txt

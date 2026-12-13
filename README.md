@@ -21,7 +21,7 @@ The specification is in [`docs/`](docs/00_README.md) (V2.3). This repository imp
 | Teamwork Graph "Who has context?" (`src/app/orgContext.ts`) | Checked live in the signal view and through the Rovo agent: person, recorded connections and teams returned from the graph as the viewing user. Not checked in the issue panel (same component) or with a second user |
 | MCP server (`rovo:mcp`, seven read-only tools) | Deployed and registered: Atlassian Administration shows the app's tools, with external exposure off (the default). **Not yet called by an MCP client or a Rovo Studio agent** |
 | Synthetic Confluence demo pages (`src/app/demoPages.ts`) | Checked live in space ENGS: create (3 pages), second click creates none, remove (only those 3), re-create. The history search then lists the 8D and FMEA pages and hides the unrelated control plan |
-| Deployment | **Development** environment, version 4.1.0, installed in Jira and Confluence on the development site. **Production** environment, version 2.0.0, deployed on 13 December 2026 from the same code; it is not installed anywhere and has not been run. No judge installation link yet |
+| Deployment | **Development** environment, version 4.1.0, installed in Jira and Confluence on the development site. **Production** environment, version 2.0.0, deployed on 13 December 2026 from the same code; it is not installed anywhere and has not been run. Sharing is on ("Sharing with anyone") and the installation link for Jira and Confluence is in `INSTALL_LINK.txt`, which is not committed |
 | Labelled pair benchmark and calibration run | Not started; the engine runs with an uncalibrated threshold, labelled as such |
 
 Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:space:confluence`, `write:page:confluence`, `delete:page:confluence`.
@@ -62,7 +62,7 @@ npm run typecheck
 ## Next steps
 
 1. Call the MCP tools from a client (a custom agent in Rovo Studio, or an external client after a site admin enables the tools).
-2. Create the installation link (Developer Console > FieldSignal > Distribution > Sharing), install the production app once from that link and repeat the judge steps in `docs/15_DEVPOST_SUBMISSION.md`.
+2. Install the production app once from the link in `INSTALL_LINK.txt` and repeat the judge steps in `docs/15_DEVPOST_SUBMISSION.md`.
 3. Record the demo video (`docs/14_DEMO_VIDEO_SCRIPT.md`) and submit (`docs/15_DEVPOST_SUBMISSION.md`).
 
 The FieldSignal panel appears on a work item after it is added from the Apps button; a Jira admin can choose "Show for all work items" in the panel menu.
