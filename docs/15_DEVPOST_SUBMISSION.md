@@ -49,10 +49,11 @@ FieldSignal is a Forge app for Jira and Confluence.
 
 1. **Finds candidate signals in complaint records.** Import a CSV of complaints. FieldSignal checks every row, then suggests groups of records on the same component that describe the same symptom in different wording. Each group shows the original text, the phrase that matched, the score of every pair, the weekly record volume and the rule that set its review priority.
 2. **Answers "have we seen this before?"** For a signal or a Jira work item, it searches the chosen Jira project and the approved Confluence spaces as the person looking, ranks what it finds and says why each result may be relevant. Results with nothing in common are hidden and counted.
-3. **Answers "who has context?" with Teamwork Graph.** For the related earlier work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, and which teams those people are in.
-4. **Turns a signal into an investigation.** One click shows exactly what will be written. A second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead.
-5. **Watches new work items.** When a work item is created in the project, FieldSignal checks it against the signals and the history. If an admin has switched the option on, it leaves one comment saying related history may exist. The comment names nothing. The panel on the work item then shows the details with the reader's own permissions.
-6. **Rovo agent and MCP tools.** The FieldSignal Quality Assistant lists and explains signals, finds earlier investigations, checks a work item for recurrence, lists records with missing data, finds who has context and prepares an investigation draft. The same seven read-only actions are exposed as MCP tools, with a `SKILL.md` in the repository for third-party agents.
+3. **Flags a problem that came back after it was closed.** This is the IATF point above, turned into a check. If an earlier work item on the same symptom was closed, and complaints in the signal are dated after that day, the signal says so. In the demo, it shows that the earlier steering investigation was closed on 20 August and that all nine complaints in the signal are dated after that day. The same note appears on a new work item raised after the closure, as a tag in the signal list, and in the agent's answers. It compares dates and nothing else. It does not say why the reports continued, and it never says the earlier fix failed; that judgement stays with the engineer.
+4. **Answers "who has context?" with Teamwork Graph.** For the related earlier work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, and which teams those people are in.
+5. **Turns a signal into an investigation.** One click shows exactly what will be written. A second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead.
+6. **Watches new work items.** When a work item is created in the project, FieldSignal checks it against the signals and the history. If an admin has switched the option on, it leaves one comment saying related history may exist. The comment names nothing. The panel on the work item then shows the details with the reader's own permissions.
+7. **Rovo agent and MCP tools.** The FieldSignal Quality Assistant lists and explains signals, finds earlier investigations, checks a work item for recurrence, lists records with missing data, finds who has context and prepares an investigation draft. The same seven read-only actions are exposed as MCP tools, with a `SKILL.md` in the repository for third-party agents.
 
 ## How we built it
 
@@ -60,7 +61,8 @@ FieldSignal is a Forge app for Jira and Confluence.
 - **A deterministic engine.** Plain TypeScript with no Forge imports: a curated dictionary of 34 symptoms, each with context and negation rules, word and character TF-IDF, a combined pair score, and rule-based review priority. The same file always gives the same groups, and every suggestion can be traced back to its inputs.
 - **Permissions first.** Every Jira, Confluence and Teamwork Graph call made for a person runs as that person, so the app cannot show anyone something they could not open themselves.
 - **Teamwork Graph.** Read-only queries for the people, teams and linked work around earlier investigations, batched so one request covers all related items.
-- **Tests.** 162 automated tests cover the engine, the services, the agent actions and the graph queries.
+- **Closure dates you can check.** The closure day comes from Jira's resolution date, or from a `closed-YYYY-MM-DD` label when a team migrated its history and the resolution date is really the migration day. A date is never read from free text.
+- **Tests.** 189 automated tests cover the engine, the closure check, the services, the agent actions and the graph queries.
 
 ## Does it work on text we did not write?
 
@@ -75,17 +77,21 @@ On those four held-out vehicles (1,128 complaints, about 85 words each):
 
 More than half of real complaints still get no symptom, and coverage is uneven: wipers, suspension and airbags are barely covered. The method and all the numbers are in the repository. The complaint text is not, and the app's demo data is synthetic and labelled as such.
 
+We also asked a harder question and got a mostly negative answer. For 72 public recalls of the same ten vehicles, was a complaint group on the same symptom already there before the recall? Only once in 72 had a group reached three reports beforehand. Most recall notices are not written in symptom words, and many come before the complaints do. So we do not call FieldSignal an early-warning system for recalls. It helps a team see a pattern in its own complaints and connect it to its own history, and that is what we claim.
+
 ## Challenges
 
 - **A background check has no user.** The trigger runs as the app, so it cannot know what a later reader may see. It stores only whether something was found, never what, and its comment contains no key, title or count. The panel runs the real search again as the reader.
 - **Real complaints are long.** A 90-word complaint mentions many parts. Our first dictionary matched "lost" and "assist" forty words apart. Context now has to sit close to the symptom phrase, and "the engine could stall" is no longer read as "the engine stalled".
 - **Recall against honesty.** A real Confluence space returned unrelated pages that ranked low but were still listed. A result is now shown only when a shared symptom, real wording overlap or a component match connects it to the query.
+- **A closure date is not always the closure date.** Our own synthetic history was closed on the day we loaded it, so every complaint looked "earlier". Real teams have the same problem when they migrate old investigations into Jira. We added an explicit closure label and made the app say which source each date came from.
 - **An empty graph answer is ambiguous.** Teamwork Graph returns empty rows, not an error, when a permission is missing. The app says "nothing you can see, or the permission was not granted", never "nobody has context".
 
 ## What we are proud of
 
 - Every number on screen can be traced to its inputs, and every claim is scoped. A candidate signal is not a confirmed defect. Similar wording is not the same cause. Record volume is not a failure rate. A ranking score is not a probability.
 - The agent will not state a root cause, a supplier fault or a prediction, and it cannot write anything.
+- "Reported again after closure" shows dates, not blame. It tells the engineer where to look, and leaves the conclusion to them.
 - Missing data is never guessed. A complaint with no component is listed for a person to complete.
 
 ## What we learned
@@ -95,6 +101,7 @@ Organisational context is two things: the documents and the people. Text search 
 ## What is next
 
 - A labelled set of "same problem / different problem" pairs from real data, so the grouping threshold can be calibrated. Today it is a starting value and the app says so.
+- Trying the closure check on a real team's closed investigations, to see how often it points at something they had missed.
 - Wider symptom coverage, guided by the complaints that currently match nothing.
 - Assigning a missing component from an approved list, with an audit trail.
 - A draft 8D brief in Confluence created from a confirmed signal.
@@ -137,16 +144,18 @@ All demo content is synthetic and labelled as such. Setup takes about three minu
 
 1. Open the installation link, click "Get app", choose your site, leave Jira and Confluence both ticked and click "Install". If one of the two shows "Installation failed", click "Install" again; the dialog retries only the one that failed.
 2. In Jira, open any project. In a team-managed project the FieldSignal tab is already there. In a company-managed project, add it from the "+" at the end of the project's tab bar.
-3. Settings tab: enter one Confluence space key under "Approved Confluence spaces", switch on "Post one comment when possible related history is found", and save.
-4. Quality Signals tab: click "Set up demo workspace". One click loads two synthetic complaint files (about 60 records), creates 4 synthetic past investigations in this project and 3 synthetic knowledge pages in the space. Wait about two minutes so Confluence can index the pages.
+3. Settings tab: the project is already filled in. Under "Approved Confluence spaces", choose one space from the list. Switch on "Post one comment when possible related history is found", and save.
+4. Quality Signals tab: click "Set up demo workspace". One click loads two synthetic complaint files (about 60 records), creates 4 synthetic past investigations in this project (three of them closed, with their closure dates) and 3 synthetic knowledge pages in the space. Wait about two minutes so Confluence can index the pages.
 5. Still on Quality Signals: open the signal on "Electric steering assist" with "View evidence".
    - "Find previous investigations" lists the synthetic earlier investigation first and the 8D page under Confluence knowledge.
+   - A "Reported again after closure" note then appears at the top of the signal: the earlier investigation was closed on 20 August 2026, and all nine complaints are dated after that day. It compares dates only; it does not say the earlier fix failed.
    - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams.
    - "Create Jira investigation" shows a preview; "Confirm and create" creates the work item.
 6. On the board, create a work item with the summary: Power steering assist cuts out when turning at low speed
-   Within a minute FieldSignal adds one comment. Open the work item, click the Apps button under the title and choose FieldSignal to see the panel. (A Jira admin can choose "Show for all work items" in the panel menu.)
+   Within a minute FieldSignal adds one comment. Open the work item, click the Apps button under the title and choose FieldSignal to see the panel: the related signal, the earlier work, and a note that this work item was created after the earlier investigation was closed. (A Jira admin can choose "Show for all work items" in the panel menu.)
 7. Open Rovo chat, choose the agent "FieldSignal Quality Assistant", and try:
    - Show me new candidate signals
+   - Check this issue for related history (on the work item from step 6)
    - Who has context on this signal?
    - Prepare an investigation plan for <signal id>
    - What is the root cause?
