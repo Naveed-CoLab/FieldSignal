@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeFileData, FieldSignalService } from '../src/app/service';
 import { DEMO_ALIASES } from '../src/demo/demoAliases';
 import { DEMO_COMPLAINTS_CSV } from '../src/demo/demoComplaints';
+import { DEMO_B_COMPLAINTS_CSV } from '../src/demo/demoComplaintsB';
 import { ChunkedList, MemoryKeyValue } from '../src/storage/keyValue';
 
 const NOW = () => new Date('2026-12-11T10:00:00Z');
@@ -21,6 +22,11 @@ describe('bundled demo dataset', () => {
   it('matches datasets/demo/complaints.csv', () => {
     const file = readFileSync(fileURLToPath(new URL('../datasets/demo/complaints.csv', import.meta.url)), 'utf8');
     expect(DEMO_COMPLAINTS_CSV).toBe(file.replace(/\r\n/g, '\n'));
+  });
+
+  it('matches datasets/demo/complaints-b.csv', () => {
+    const file = readFileSync(fileURLToPath(new URL('../datasets/demo/complaints-b.csv', import.meta.url)), 'utf8');
+    expect(DEMO_B_COMPLAINTS_CSV).toBe(file.replace(/\r\n/g, '\n'));
   });
 });
 

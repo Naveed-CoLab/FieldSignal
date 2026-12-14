@@ -5,9 +5,9 @@ Target length 4:20. Hard limit 5:00. Judges may stop watching at 3:00, so everyt
 Record on the Codegeist development site at 1440 x 900, browser zoom 110%. Use the synthetic demo workspace only. Keep the "Synthetic demo data" banner visible in at least one shot. No music with a licence you do not hold, and no third-party logos.
 
 ## Before recording
-1. FieldSignal tab > Data Import > **Remove imported data**, then **Load synthetic demo dataset**.
-2. Data Import > **Create synthetic past investigations** and **Create synthetic knowledge pages**. Wait two minutes so Confluence indexes the pages.
-3. Settings: project `AUTO`, approved space set, **recurrence comment on**. Save.
+1. Settings: project `AUTO`, approved space set, **recurrence comment on**. Save.
+2. FieldSignal tab > Data Import > **Remove imported data**, then **Set up demo workspace**. It loads both synthetic files and creates the synthetic issues and pages. Wait two minutes so Confluence indexes the pages.
+3. Record on the build judges will install: redeploy production first if the development build is newer.
 4. On any work item, add the FieldSignal panel from the Apps button, then use the panel menu > **Show for all work items**.
 5. Have a second browser tab ready on the board, to create the new issue in scene 6.
 
@@ -35,3 +35,20 @@ Record on the Codegeist development site at 1440 x 900, browser zoom 110%. Use t
 - "Failure rate", unless next to "is not shown".
 - "AI predicts". Grouping is deterministic; the Rovo agent explains and retrieves.
 - Any real manufacturer, supplier or vehicle name.
+
+## How the video is actually produced (14 December 2026)
+
+The video is built by scripts in `video/` (the folder is git-ignored because of the model and recordings):
+
+- `narration.json` is the final narration and caption text. It supersedes the table above where they differ.
+- `make_voice.py` generates the voice with Kokoro, an open-source text-to-speech model (Apache-2.0), run locally.
+- `mg.html` and `render_mg.mjs` make the three animated sections (opening hook, proof, closing). The page is rendered frame by frame in headless Chrome, so the animation is exact at 30 frames per second, and each line of narration is placed on the moment it describes.
+- `cdp.mjs` and `scenes.mjs` drive a dedicated Chrome window through the DevTools protocol and record its frames at 1920x1080, with a pointer drawn in the page. Every app scene is a real interaction with the development site; waits for loading are trimmed and scenes are sped up by at most 1.25x.
+- `frame.html` draws the browser window and the chapter list on the left (seven chapters, with a tag where a chapter shows a Forge trigger, the Teamwork Graph API or the Rovo agent). The window is a plain drawing with no browser or operating-system logo, because the rules forbid third-party trademarks.
+- `build_final.py` puts each recording inside the browser window, pushes in on the part of the page being described, adds captions under the window, lays the narration under it and joins everything into `video/out/FieldSignal_demo.mp4`.
+
+Order of the final video: opening hook (three customer wordings, then the product) → signals → evidence → history search → Teamwork Graph → create investigation → new work item → comment and panel → Rovo agent → root-cause refusal → proof (audit statistic, public-complaint evaluation) → one-click setup → closing.
+
+The first version (static cards, footage on a plain background) is kept as `video/out/FieldSignal_demo_v1.mp4`.
+
+Scenes recorded on the development site (`one-atlas-isio`, project AUTO), so the app tab shows a "Dev" tag. The Rovo agent cannot be recorded on the production test site, which has no Rovo.

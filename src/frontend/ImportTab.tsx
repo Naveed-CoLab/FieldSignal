@@ -4,6 +4,7 @@ import { Button, ButtonGroup, DynamicTable, FilePicker, Heading, Inline, Lozenge
 import type { ImportResult, ImportSummary } from '../app/service';
 import { DemoHistorySection } from './DemoHistorySection';
 import { DemoPagesSection } from './DemoPagesSection';
+import { DemoSetup } from './DemoSetup';
 import { formatDate, shortRecordId, SYNTHETIC_NOTICE } from './format';
 
 interface IncompleteRecord {
@@ -14,7 +15,19 @@ interface IncompleteRecord {
 }
 
 /** Data Import tab: upload a fixed-schema CSV, see exactly what was accepted and rejected. */
-export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => void; projectKey: string | null | undefined }) => {
+export const ImportTab = ({
+  onDataChanged,
+  onConfigChanged,
+  projectKey,
+  configVersion = 0,
+  dataVersion = 0,
+}: {
+  onDataChanged: () => void;
+  onConfigChanged?: () => void;
+  projectKey: string | null | undefined;
+  configVersion?: number;
+  dataVersion?: number;
+}) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,9 +48,10 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
     }
   }, []);
 
+  // Also re-read when records were loaded from another tab (the one-click demo setup).
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, dataVersion]);
 
   const run = async (label: string, action: () => Promise<ImportResult>) => {
     setBusy(label);
@@ -82,6 +96,14 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
 
   return (
     <Stack space="space.300">
+      <DemoSetup
+        projectKey={projectKey}
+        onDone={() => {
+          onDataChanged();
+          onConfigChanged?.();
+        }}
+      />
+
       <Stack space="space.100">
         <Heading size="medium">Import complaint records</Heading>
         <Text>
@@ -92,6 +114,9 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
         <Inline space="space.100" alignBlock="center">
           <Button isDisabled={busy !== null} onClick={() => void run('Loading demo dataset', () => call<ImportResult>('loadDemoComplaints'))}>
             Load synthetic demo dataset
+          </Button>
+          <Button isDisabled={busy !== null} onClick={() => void run('Loading second demo dataset', () => call<ImportResult>('loadDemoComplaints', { set: 'b' }))}>
+            Load second synthetic dataset
           </Button>
           {busy && <Spinner size="small" label={busy} />}
           {busy && <Text>{busy}</Text>}
@@ -215,9 +240,9 @@ export const ImportTab = ({ onDataChanged, projectKey }: { onDataChanged: () => 
         </Stack>
       )}
 
-      <DemoHistorySection projectKey={projectKey} />
+      <DemoHistorySection projectKey={projectKey} refreshKey={dataVersion} />
 
-      <DemoPagesSection />
+      <DemoPagesSection configVersion={configVersion + dataVersion} />
 
       <Stack space="space.100">
         <Heading size="small">Remove imported data</Heading>

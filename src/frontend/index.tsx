@@ -13,6 +13,8 @@ const App = () => {
   const context = useProductContext();
   // Bumped whenever imported data changes, so the Signals tab reloads.
   const [dataVersion, setDataVersion] = useState(0);
+  // Bumped whenever Settings are saved, so the Data Import tab re-reads the approved space.
+  const [configVersion, setConfigVersion] = useState(0);
   // undefined while Jira is still supplying the page context; null when the page has no project.
   const projectKey: string | null | undefined = context === undefined ? undefined : (context.extension?.project?.key ?? null);
 
@@ -28,17 +30,31 @@ const App = () => {
           </TabList>
           <TabPanel>
             <Box paddingBlockStart="space.200">
-              <SignalsTab refreshKey={dataVersion} siteUrl={context?.siteUrl ?? ''} projectKey={projectKey ?? null} />
+              <SignalsTab
+                refreshKey={dataVersion}
+                siteUrl={context?.siteUrl ?? ''}
+                projectKey={projectKey ?? null}
+                onDemoSetup={() => {
+                  setDataVersion((v) => v + 1);
+                  setConfigVersion((v) => v + 1);
+                }}
+              />
             </Box>
           </TabPanel>
           <TabPanel>
             <Box paddingBlockStart="space.200">
-              <ImportTab onDataChanged={() => setDataVersion((v) => v + 1)} projectKey={projectKey} />
+              <ImportTab
+                onDataChanged={() => setDataVersion((v) => v + 1)}
+                onConfigChanged={() => setConfigVersion((v) => v + 1)}
+                projectKey={projectKey}
+                configVersion={configVersion}
+                dataVersion={dataVersion}
+              />
             </Box>
           </TabPanel>
           <TabPanel>
             <Box paddingBlockStart="space.200">
-              <SettingsTab currentProjectKey={projectKey} />
+              <SettingsTab currentProjectKey={projectKey} onSaved={() => setConfigVersion((v) => v + 1)} />
             </Box>
           </TabPanel>
         </Tabs>

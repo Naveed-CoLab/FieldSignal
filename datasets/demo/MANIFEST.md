@@ -8,7 +8,7 @@
 | Classification | **Synthetic.** Every record was invented for demonstration. |
 | Source / publisher | None. Not derived from any manufacturer, supplier or public complaint database. |
 | Created | 2026-12-11 |
-| Rows in file | 32 data rows |
+| Rows in file | 32 data rows (and 32 more in `complaints-b.csv`, described below) |
 | Record-level source links | None exist |
 | Personal data | None |
 | Licence / terms | Project-internal demo data |
@@ -22,7 +22,17 @@
 - **Duplicate:** the second DEMO-002 row repeats an earlier ID and must not be double-counted.
 - **Invalid rows:** DEMO-030 has a non-ISO date; DEMO-031 has complaint text that is too short.
 
+## Second file: `complaints-b.csv` (added 14 December 2026)
+
+32 data rows, also synthetic, on parts the first file does not touch, so the app shows more than steering and brakes.
+
+- **Groups:** A/C not cooling (DEMOB-001 to 006), infotainment screen freezing or going blank (DEMOB-009 to 013), rear door not latching (DEMOB-015 to 018), charging faults (DEMOB-020 to 023), window not moving (DEMOB-024 to 026).
+- **Wording-only group:** DEMOB-027 and 028 describe a slow seat heater, a symptom the dictionary does not contain. They are grouped on wording alone and the app says so.
+- **Same-part hard negatives:** DEMOB-007 (compressor noise), DEMOB-008 (negated: "no loss of cooling found"), DEMOB-014 (Bluetooth), DEMOB-019 (door trim rattle).
+- **Missing component:** DEMOB-029 and 030. **Duplicate:** the second DEMOB-009 row. **Invalid row:** DEMOB-031 has a non-ISO date.
+- Fictional identifiers only: `Platform-D/E`, `MODEL-R/S/V`.
+
 ## Known limitations
-- The wording was written by the same people who wrote the symptom dictionary, so grouping results on this file are a regression test, not evidence of accuracy on real complaints.
+- The wording was written by the same people who wrote the symptom dictionary, so grouping results on these files are a regression test, not evidence of accuracy on real complaints. For a measurement on text nobody here wrote, see `datasets/benchmark/PUBLIC_COMPLAINTS_EVAL.md`.
 - There is no population or denominator data, so no failure rate can be computed from this file.
 - Fictional identifiers only: `Platform-A/B/C`, `MODEL-X/Y/K/E`.

@@ -7,7 +7,7 @@ import { RECURRENCE_COMMENT } from '../domain/atlassianQueries';
 const toList = (value: string): string[] => value.split(',').map((v) => v.trim()).filter((v) => v !== '');
 
 /** Settings tab: where FieldSignal may look for prior investigations and knowledge. */
-export const SettingsTab = ({ currentProjectKey }: { currentProjectKey: string | null | undefined }) => {
+export const SettingsTab = ({ currentProjectKey, onSaved }: { currentProjectKey: string | null | undefined; onSaved?: () => void }) => {
   const [loaded, setLoaded] = useState(false);
   const [projectKey, setProjectKey] = useState('');
   const [issueTypes, setIssueTypes] = useState('');
@@ -44,6 +44,8 @@ export const SettingsTab = ({ currentProjectKey }: { currentProjectKey: string |
         recurrenceCommentEnabled: commentEnabled,
       });
       setMessage(result.problems.length > 0 ? { ok: false, text: result.problems.join(' ') } : { ok: true, text: 'Settings saved.' });
+      // The other tabs were rendered before this save; tell the page so they re-read the settings.
+      if (result.problems.length === 0) onSaved?.();
     } catch (e) {
       setMessage({ ok: false, text: 'Settings were not saved. Try again.' });
     }

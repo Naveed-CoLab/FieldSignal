@@ -4,13 +4,16 @@ Automotive Quality Investigation Intelligence for Jira — an Atlassian Forge ap
 
 The specification is in [`docs/`](docs/00_README.md) (V2.3). This repository implements it.
 
-## Status (13 December 2026)
+## Status (14 December 2026)
 
-"Checked live" means exercised in the real app on the Codegeist development site `one-atlas-isio.atlassian.net` (project AUTO).
+"Checked live" means exercised in the real app on the Codegeist development site `one-atlas-isio.atlassian.net` (project AUTO), in the development environment. The production row below says what was checked in production.
 
 | Part | State |
 |---|---|
-| Domain engine (`src/domain`) | Built and tested |
+| Domain engine (`src/domain`) | Built and tested. Symptom dictionary `dict-0.2.1` with 34 concepts (6 before 14 December); context must sit within ten words of the symptom phrase; "might happen" wording is skipped |
+| Evaluation on public complaint text (`datasets/benchmark/PUBLIC_COMPLAINTS_EVAL.md`) | On 1,128 held-out NHTSA complaints from four vehicles: a symptom found in 43%, 90% of matches in an expected category, 49 of 50 sampled matches right (one reviewer, the AI assistant). Numbers only; no complaint text in the repository |
+| Demo data (`datasets/demo`) | Two synthetic files: `complaints.csv` (steering, brakes, battery module) and `complaints-b.csv` (climate, infotainment, doors, charging, windows, one wording-only group) |
+| One-click demo workspace (`src/frontend/DemoSetup.tsx`) | Checked live on the development site (4.3.0; 4.4.0 only renames one symptom label and was not rechecked): loads both files, creates the synthetic issues and pages, creates nothing twice. Checked in production 2.2.0 on `fieldsignal.atlassian.net`: 30 records imported, 4 synthetic issues created, the 3 existing pages recognised, 11 signals from 59 records |
 | Application service and storage (`src/app`, `src/storage`) | Built and tested (Forge Key-Value Store, chunked) |
 | CSV import, signals, evidence view, review, settings | Checked live, including a real file upload and bad files |
 | History search in Jira and Confluence (`src/app/historySearch.ts`) | Checked live. Runs as the viewing user; results with no matching evidence are hidden and counted |
@@ -21,12 +24,13 @@ The specification is in [`docs/`](docs/00_README.md) (V2.3). This repository imp
 | Teamwork Graph "Who has context?" (`src/app/orgContext.ts`) | Checked live in the signal view and through the Rovo agent: person, recorded connections and teams returned from the graph as the viewing user. Not checked in the issue panel (same component) or with a second user |
 | MCP server (`rovo:mcp`, seven read-only tools) | Deployed and registered: Atlassian Administration shows the app's tools, with external exposure off (the default). **Not yet called by an MCP client or a Rovo Studio agent** |
 | Synthetic Confluence demo pages (`src/app/demoPages.ts`) | Checked live in space ENGS: create (3 pages), second click creates none, remove (only those 3), re-create. The history search then lists the 8D and FMEA pages and hides the unrelated control plan |
-| Deployment | **Development** environment, version 4.1.0, installed in Jira and Confluence on the development site. **Production** environment, version 2.0.0, deployed on 13 December 2026 from the same code; it is not installed anywhere and has not been run. Sharing is on ("Sharing with anyone") and the installation link for Jira and Confluence is in `INSTALL_LINK.txt`, which is not committed |
+| Deployment | **Development** environment, version 4.4.0, installed in Jira and Confluence on the development site. **Production** environment, version 2.2.0, deployed on 14 December 2026 from the same code as development 4.4.0. Sharing is on ("Sharing with anyone") and the installation link for Jira and Confluence is in `INSTALL_LINK.txt`, which is not committed |
+| Production install test (14 December 2026) | Installed from the link on the earlier trial site `fieldsignal.atlassian.net` (team-managed project KAN, space MFS) as version 2.0.0; 2.1.0 adds only the Settings refresh fix, which was checked there after the redeploy. Checked there on 2.0.0: link page, install for both products, project tab, Settings, synthetic dataset, synthetic Confluence pages, signal list and evidence, history search in Jira and Confluence, "Who has context?", issue panel. Confluence needed a second click on Install. **Not checked in production:** Rovo agent (no Rovo on that site), MCP, CSV upload, creating an investigation, recurrence comment. The link refuses a site that already has the development copy, so the two cannot share a site through the link |
 | Labelled pair benchmark and calibration run | Not started; the engine runs with an uncalibrated threshold, labelled as such |
 
 Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:space:confluence`, `write:page:confluence`, `delete:page:confluence`.
 
-153 automated tests pass. They cover the engine, the services, the agent actions, the Teamwork Graph queries and the demo loaders; the UI has no automated tests.
+162 automated tests pass. They cover the engine, the dictionary, both demo files, the services, the agent actions, the Teamwork Graph queries and the demo loaders; the UI has no automated tests.
 
 ## What the domain engine does
 
@@ -62,8 +66,9 @@ npm run typecheck
 ## Next steps
 
 1. Call the MCP tools from a client (a custom agent in Rovo Studio, or an external client after a site admin enables the tools).
-2. Install the production app once from the link in `INSTALL_LINK.txt` and repeat the judge steps in `docs/15_DEVPOST_SUBMISSION.md`.
-3. Record the demo video (`docs/14_DEMO_VIDEO_SCRIPT.md`) and submit (`docs/15_DEVPOST_SUBMISSION.md`).
+2. Check the Rovo agent in production on a site that has Rovo (the production test site has none).
+3. Finish the Devpost draft: the personal fields, the bonus prize choice, screenshots and the video link (`docs/15_DEVPOST_SUBMISSION.md`).
+4. Record the demo video (`docs/14_DEMO_VIDEO_SCRIPT.md`) and submit.
 
 The FieldSignal panel appears on a work item after it is added from the Apps button; a Jira admin can choose "Show for all work items" in the panel menu.
 

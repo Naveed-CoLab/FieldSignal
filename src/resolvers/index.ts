@@ -18,6 +18,7 @@ import {
 import type { AliasMap } from '../domain/normalize';
 import { DEMO_ALIASES } from '../demo/demoAliases';
 import { DEMO_COMPLAINTS_CSV, DEMO_FILE_NAME } from '../demo/demoComplaints';
+import { DEMO_B_COMPLAINTS_CSV, DEMO_B_FILE_NAME } from '../demo/demoComplaintsB';
 import { forgeKeyValue } from '../storage/forgeKv';
 
 /**
@@ -65,9 +66,15 @@ resolver.define('importCsv', async (req) => {
   return service().importComplaints(text, name, actor(req));
 });
 
-/** Explicit, user-triggered action: loads the synthetic complaint dataset through the real import path. */
+/**
+ * Explicit, user-triggered action: loads a synthetic complaint dataset through the real import path.
+ * Set "a" (default) is steering, brakes and a battery module; set "b" is climate, infotainment, doors,
+ * charging and windows.
+ */
 resolver.define('loadDemoComplaints', async (req) => {
   const svc = service();
+  const { set } = (req.payload ?? {}) as { set?: unknown };
+  if (set === 'b') return svc.importComplaints(DEMO_B_COMPLAINTS_CSV, DEMO_B_FILE_NAME, actor(req));
   // The demo dataset uses the alias "EPS unit"; seed it so the demo groups as documented.
   await svc.mergeAliases(DEMO_ALIASES);
   return svc.importComplaints(DEMO_COMPLAINTS_CSV, DEMO_FILE_NAME, actor(req));

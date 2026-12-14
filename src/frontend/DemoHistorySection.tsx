@@ -7,7 +7,7 @@ import { call } from './api';
  * Demo workspace history (docs/06A section 5): synthetic prior investigations as Jira issues.
  * Creating and removing them are explicit actions; nothing here runs on its own.
  */
-export const DemoHistorySection = ({ projectKey }: { projectKey: string | null | undefined }) => {
+export const DemoHistorySection = ({ projectKey, refreshKey = 0 }: { projectKey: string | null | undefined; refreshKey?: number }) => {
   const [status, setStatus] = useState<DemoHistoryStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -22,7 +22,7 @@ export const DemoHistorySection = ({ projectKey }: { projectKey: string | null |
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, refreshKey]);
 
   const create = async () => {
     setBusy('Creating synthetic issues in Jira');

@@ -3,6 +3,7 @@ import { call } from './api';
 import { Box, Button, DynamicTable, EmptyState, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import type { SignalListItem } from '../app/service';
 import { CANDIDATE_CAVEAT, conceptLabel, formatDate, stateAppearance, stateLabel, SYNTHETIC_NOTICE, triageAppearance, triageLabel } from './format';
+import { DemoSetup } from './DemoSetup';
 import { SignalDetailView } from './SignalDetail';
 
 interface SignalList {
@@ -13,7 +14,7 @@ interface SignalList {
 }
 
 /** Quality Signals tab: suggested groups of records, each opening an evidence view. */
-export const SignalsTab = ({ refreshKey, siteUrl, projectKey }: { refreshKey: number; siteUrl: string; projectKey: string | null }) => {
+export const SignalsTab = ({ refreshKey, siteUrl, projectKey, onDemoSetup }: { refreshKey: number; siteUrl: string; projectKey: string | null; onDemoSetup?: () => void }) => {
   const [list, setList] = useState<SignalList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -57,10 +58,13 @@ export const SignalsTab = ({ refreshKey, siteUrl, projectKey }: { refreshKey: nu
 
   if (list.recordCount === 0) {
     return (
-      <EmptyState
-        header="No complaint records yet"
-        description="Import a complaint CSV, or load the synthetic demo dataset, from the Data Import tab. Suggested signals appear here."
-      />
+      <Stack space="space.300">
+        <EmptyState
+          header="No complaint records yet"
+          description="Import a complaint CSV from the Data Import tab, or set up the demo workspace below. Suggested signals appear here."
+        />
+        <DemoSetup projectKey={projectKey} onDone={() => (onDemoSetup ? onDemoSetup() : void load())} />
+      </Stack>
     );
   }
 

@@ -8,7 +8,7 @@ import { call } from './api';
  * Demo workspace knowledge (docs/06A section 5): synthetic 8D, FMEA and control-plan pages in Confluence.
  * Creating and removing them are explicit actions; nothing here runs on its own.
  */
-export const DemoPagesSection = () => {
+export const DemoPagesSection = ({ configVersion = 0 }: { configVersion?: number }) => {
   const [status, setStatus] = useState<DemoPagesStatus | null>(null);
   // The first approved Confluence space from Settings; null until loaded or when none is set.
   const [spaceKey, setSpaceKey] = useState<string | null>(null);
@@ -25,9 +25,11 @@ export const DemoPagesSection = () => {
     }
   }, []);
 
+  // Runs on first render and again whenever Settings are saved, so a newly approved space shows up
+  // here without reloading the page.
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, configVersion]);
 
   const create = async () => {
     setBusy('Creating synthetic pages');

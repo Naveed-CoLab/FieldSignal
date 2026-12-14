@@ -1,90 +1,218 @@
 # Devpost submission text
 
-Draft text for the Codegeist 2026 submission form. Paste section by section. Check the official rules page before submitting; it could not be read by an automated client, so the requirements below come from the overview page and secondary sources.
+Text for the Codegeist 2026 submission form, in the order of the form's pages. The official rules (https://codegeist2026.devpost.com/rules) were read in full on 14 December 2026.
 
-**Before pasting:** replace every `<...>` placeholder, and remove any feature whose live check in `README.md` is not marked as passed.
+Rules that shape this page: the video must be public on YouTube and under five minutes, with no third-party trademarks or music without permission; one submission can win at most one grand prize and one bonus prize, and the form accepts **one** bonus prize.
 
-## Name
+Every source quoted in the project story was opened on 14 December 2026 and the quoted words were checked on the page.
+
+---
+
+## Page 1: Project overview
+
+**Project name**
+
 FieldSignal
 
-## Tagline
-From scattered complaints to one investigation, with the history and the people already attached.
+**Elevator pitch** (200 characters at most)
 
-## Category
-Apps for Specialized Industries (automotive and manufacturing quality).
+Spots the pattern in scattered complaints, then shows the earlier investigation and the people who worked on it. For automotive quality teams in Jira.
 
-## Bonus prizes claimed
-- Best Rovo agent: FieldSignal Quality Assistant (`rovo:agent`, seven actions).
-- Best app with Atlassian MCP: `rovo:mcp` server exposing the same seven read-only tools.
-- Best Teamwork Graph integration: "Who has context?" reads Teamwork Graph through the Forge Teamwork Graph API.
+---
 
-## Inspiration
-In automotive supply, a field problem rarely arrives as one clear report. It arrives as complaints, weeks apart, from different dealers, each in its own words: "assist cuts out when parking", "EPS dropout at full lock", "steering went heavy for a second". Each one looks minor. The pattern is only visible when someone reads all of them together, and the fact that the team already investigated something similar two years ago lives in an old Jira issue and an 8D report that the new engineer has never seen.
+## Page 2: Project details (public)
 
-Quality teams already run their investigations in Jira and keep their 8D reports, FMEAs and control plans in Confluence. The missing piece is the step before the investigation: noticing that there is something to investigate, and starting with the organisation's memory instead of a blank page.
+### About the project
+
+```markdown
+## The problem
+
+A field problem at a car-parts supplier almost never arrives as one clear report. It arrives as complaints spread over weeks, from different dealers, each in its own words: "assist cuts out when parking", "EPS dropout at full lock", "steering went heavy for a second". Each one looks minor. The pattern only shows when somebody reads them side by side, and nobody has the time.
+
+The second half of the problem is memory. When an engineer does open an investigation, the team has often seen something like it before. That knowledge sits in an old Jira work item and an 8D report in Confluence, written by people who have since moved teams.
+
+This is a recognised weakness in the industry, not just our impression:
+
+- Problem solving is the most common major finding in IATF 16949 audits. Clause 10.2.3 accounts for 12.16% of all major nonconformities, more than twice the next clause ([IATF, top ten major nonconformities, 12 months to October 2026](https://www.iatfglobaloversight.org/wp/wp-content/uploads/2026/11/2026-10_TopTenMajorNC-12MonthMD-EN.pdf)).
+- When the IATF tightened that clause, it gave its reason in one sentence: "Corrective actions are often observed to miss the important step of prevention of recurrence." ([IATF 16949 Sanctioned Interpretations, clause 10.2.3](https://www.iatfglobaloversight.org/wp/wp-content/uploads/2025/11/IATF-16949-SIs-Nov-2025.pdf))
+- In the AIAG and Deloitte Quality 2020 survey, carmakers and suppliers both ranked problem solving among the two issues that hurt quality most, and almost two-thirds said their organisation was at best moderately capable at it ([AIAG, 2015](https://blog.aiag.org/inadequate-problem-solving-tops-the-list-of-automakers-quality-concerns)). The survey is old; the audit figures above suggest the problem is not.
+- Even the US safety regulator missed a pattern in complaint text. The Department of Transportation's Inspector General found that NHTSA held early-warning data and consumer complaints about the GM ignition switch "for more than a decade" before the 2014 recall, and that some "consumer complaints were miscategorized or lacked sufficient detail to link them to the ignition switch defect" ([DOT OIG, report ST-2015-063](https://www.oig.dot.gov/library-item/32523)).
+- A study at one automotive battery plant found that reuse of earlier problem-solving work "rarely happens, mainly because of the difficulties in finding and analyzing information" ([Camarillo, Ríos and Althoff, 2017](https://link.springer.com/chapter/10.1007/978-3-319-72905-3_11)).
+
+The cost is not small. US-based auto parts suppliers that report warranty costs paid $2.18 billion in claims in 2025 ([Warranty Week](https://www.warrantyweek.com/archive/ww20260604.html)).
+
+Quality teams already run investigations in Jira and keep 8D reports, FMEAs and control plans in Confluence. What is missing is the step before the investigation: noticing that there is something to investigate, and starting from what the organisation already knows.
 
 ## What it does
+
 FieldSignal is a Forge app for Jira and Confluence.
 
-1. **Finds candidate signals in complaint records.** Import a CSV of complaints. FieldSignal validates every row, then suggests groups of records on the same component that describe the same symptom in different wording. Each group shows the original text, the phrase that was matched, the score of every pair, the weekly record volume and the triage rule that fired.
-2. **Answers "have we seen this before?"** For a signal or a Jira work item, it searches the chosen Jira project and the approved Confluence spaces as the viewing user, ranks what it finds, and states why each result may be relevant. Results with no matching evidence are hidden and counted.
-3. **Answers "who has context?" with Teamwork Graph.** For the related prior work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, which teams those people are in, and what other work is linked.
-4. **Turns a signal into an investigation.** One click shows exactly what will be written; a second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead.
-5. **Watches new work items.** When a work item is created in the project, FieldSignal checks it against the signals and the history. If an admin has switched the option on, it leaves one comment that says related history may exist and names nothing. The panel on the work item then shows the details using the reader's own permissions.
-6. **Rovo agent and MCP server.** The FieldSignal Quality Assistant lists and explains signals, finds prior investigations, checks a work item for recurrence, lists records with missing data, finds who has context and prepares an investigation draft. The same seven read-only actions are exposed as MCP tools.
+1. **Finds candidate signals in complaint records.** Import a CSV of complaints. FieldSignal checks every row, then suggests groups of records on the same component that describe the same symptom in different wording. Each group shows the original text, the phrase that matched, the score of every pair, the weekly record volume and the rule that set its review priority.
+2. **Answers "have we seen this before?"** For a signal or a Jira work item, it searches the chosen Jira project and the approved Confluence spaces as the person looking, ranks what it finds and says why each result may be relevant. Results with nothing in common are hidden and counted.
+3. **Answers "who has context?" with Teamwork Graph.** For the related earlier work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, and which teams those people are in.
+4. **Turns a signal into an investigation.** One click shows exactly what will be written. A second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead.
+5. **Watches new work items.** When a work item is created in the project, FieldSignal checks it against the signals and the history. If an admin has switched the option on, it leaves one comment saying related history may exist. The comment names nothing. The panel on the work item then shows the details with the reader's own permissions.
+6. **Rovo agent and MCP tools.** The FieldSignal Quality Assistant lists and explains signals, finds earlier investigations, checks a work item for recurrence, lists records with missing data, finds who has context and prepares an investigation draft. The same seven read-only actions are exposed as MCP tools, with a `SKILL.md` in the repository for third-party agents.
 
 ## How we built it
-- **Forge, Runs on Atlassian.** `jira:projectPage`, `jira:issuePanel`, `trigger` on `avi:jira:created:issue`, `rovo:agent`, `rovo:mcp`, `action` and `function` modules. UI Kit only. Forge Key-Value Store for records, signals, decisions and links. No external service, no egress, no external model.
-- **A deterministic engine.** Plain TypeScript with no Forge imports: a curated symptom dictionary with context and negation rules, word and character TF-IDF, a composite pair score, suggest-and-confirm grouping and rule-based triage. The same file always produces the same signals, and every suggestion can be explained from its inputs.
-- **Permission-first retrieval.** Every Jira, Confluence and Teamwork Graph call made for a person runs as that person (`api.asUser()`), so nothing can be shown that they could not open themselves.
-- **Teamwork Graph API.** Curated queries only (`objects`, `jiraWorkItemComments`, `jiraWorkItemHierarchy`, `confluencePageOwners`, `confluencePageContributors`, `atlassianUserInTeams`), batched with field aliases so one request covers all related items.
-- **Tests.** 153 automated tests cover the engine, the services, the agent actions, the Teamwork Graph queries and the demo loaders, against in-memory fakes of Jira, Confluence and the graph.
+
+- **Forge, running entirely on Atlassian.** A Jira project page, a work item panel, a trigger on work item creation, a Rovo agent, an MCP server and seven actions. UI Kit only. All data is in the Forge Key-Value Store. Nothing leaves the site and no external model is called.
+- **A deterministic engine.** Plain TypeScript with no Forge imports: a curated dictionary of 34 symptoms, each with context and negation rules, word and character TF-IDF, a combined pair score, and rule-based review priority. The same file always gives the same groups, and every suggestion can be traced back to its inputs.
+- **Permissions first.** Every Jira, Confluence and Teamwork Graph call made for a person runs as that person, so the app cannot show anyone something they could not open themselves.
+- **Teamwork Graph.** Read-only queries for the people, teams and linked work around earlier investigations, batched so one request covers all related items.
+- **Tests.** 162 automated tests cover the engine, the services, the agent actions and the graph queries.
+
+## Does it work on text we did not write?
+
+The demo data and the dictionary were written by the same people, so a clean demo proves very little. We measured the engine on public consumer complaints from NHTSA instead: ten vehicle model-years from ten makes, with the dictionary tuned on six of them and then run once on the other four.
+
+On those four held-out vehicles (1,128 complaints, about 85 words each):
+
+- the dictionary found a symptom in 43% of complaints;
+- 90% of its matches fell in an NHTSA category where that symptom is expected;
+- 49 of 50 sampled matches were right when read in context (one reviewer, so treat it as a sanity check);
+- on one vehicle the engine grouped 52 of 300 complaints under a single battery-drain symptom.
+
+More than half of real complaints still get no symptom, and coverage is uneven: wipers, suspension and airbags are barely covered. The method and all the numbers are in the repository. The complaint text is not, and the app's demo data is synthetic and labelled as such.
 
 ## Challenges
-- **A background check has no user.** The work-item-created trigger runs as the app, so it cannot know what each later reader may see. We store only whether something was found, never what, and the comment contains no key, title, excerpt or count. The panel does the real search again as the reader.
-- **Search recall versus honesty.** A real Confluence space returned unrelated pages that ranked low but were still listed. A result is now shown only when a shared symptom, real wording overlap or a component match connects it to the query.
-- **Negation and near-misses.** "Steering heavy all the time" is not "assist cuts out", and "unrelated to assist loss" is not a match. The dictionary carries context and negation rules, with hard negatives in the test data.
-- **An empty graph answer is ambiguous.** Teamwork Graph returns empty rows, not an error, when a scope has not been granted. The app says "nothing you can see, or the permission was not granted", never "nobody has context".
+
+- **A background check has no user.** The trigger runs as the app, so it cannot know what a later reader may see. It stores only whether something was found, never what, and its comment contains no key, title or count. The panel runs the real search again as the reader.
+- **Real complaints are long.** A 90-word complaint mentions many parts. Our first dictionary matched "lost" and "assist" forty words apart. Context now has to sit close to the symptom phrase, and "the engine could stall" is no longer read as "the engine stalled".
+- **Recall against honesty.** A real Confluence space returned unrelated pages that ranked low but were still listed. A result is now shown only when a shared symptom, real wording overlap or a component match connects it to the query.
+- **An empty graph answer is ambiguous.** Teamwork Graph returns empty rows, not an error, when a permission is missing. The app says "nothing you can see, or the permission was not granted", never "nobody has context".
 
 ## What we are proud of
-- Every number on screen can be traced to its inputs, and every claim is scoped: a candidate signal is not a confirmed defect, similarity is not causality, record volume is not a failure rate, a ranking score is not a probability.
-- The agent refuses to state a root cause, a supplier fault or a prediction, and cannot write anything.
-- Missing data is never guessed. A complaint with no component is listed for a person to complete, not forced into a group.
+
+- Every number on screen can be traced to its inputs, and every claim is scoped. A candidate signal is not a confirmed defect. Similar wording is not the same cause. Record volume is not a failure rate. A ranking score is not a probability.
+- The agent will not state a root cause, a supplier fault or a prediction, and it cannot write anything.
+- Missing data is never guessed. A complaint with no component is listed for a person to complete.
 
 ## What we learned
+
 Organisational context is two things: the documents and the people. Text search finds the first. Teamwork Graph supplies the second, and it is the second that gets a new engineer to the right conversation on day one.
 
 ## What is next
-- A labelled benchmark and a calibrated grouping threshold (the current threshold is an uncalibrated starting value, and the UI says so).
-- Assigning a missing component from the approved list, with an audit trail.
+
+- A labelled set of "same problem / different problem" pairs from real data, so the grouping threshold can be calibrated. Today it is a starting value and the app says so.
+- Wider symptom coverage, guided by the complaints that currently match nothing.
+- Assigning a missing component from an approved list, with an audit trail.
 - A draft 8D brief in Confluence created from a confirmed signal.
-- A Teamwork Graph connector so candidate signals become graph objects that Rovo Search can find.
+```
 
-## Built with
-Forge, UI Kit, Forge Key-Value Store, Jira REST API v3, Confluence REST API, Teamwork Graph API, Rovo agent, Rovo MCP, TypeScript, Vitest.
+### Built with
 
-## Installation link
-Paste the link saved in `INSTALL_LINK.txt` (kept out of the repository). It covers Jira and Confluence.
+Forge, UI Kit, Jira, Confluence, Teamwork Graph, Rovo, MCP, TypeScript, Vitest
 
-## Demo video
+### "Try it out" links
+
+- https://github.com/Naveed-CoLab/FieldSignal
+
+### Image gallery
+
+`<add three to five screenshots at 3:2: the signal list, a signal's evidence view, "Find previous investigations" with "Who has context?", the work item panel, the Rovo agent>`
+
+### Demo video URL
+
 `<paste the public YouTube link>`
 
-## Setup and testing instructions for judges
-All demo content is synthetic and labelled as such. Setup takes about five minutes.
+---
 
-1. Open the installation link and install FieldSignal in **Jira**. Open it again and install it in **Confluence** on the same site.
-2. In Jira, open a project (company-managed or team-managed). In a company-managed project, add the **FieldSignal** tab from the **+** at the end of the project's tab bar.
-3. **Settings** tab: enter the project key, optionally the issue type names used for investigations (for example `Task, Bug`), and one Confluence space key. Switch on **Post one comment when possible related history is found**. Save.
-4. **Data Import** tab: click **Load synthetic demo dataset**, then **Create synthetic past investigations** and **Create synthetic knowledge pages**. Wait about two minutes for Confluence to index the pages.
-5. **Quality Signals** tab: open the signal on *Electric steering assist* with **View evidence**.
-   - **Find previous investigations** lists the synthetic earlier investigation first and the 8D page under Confluence knowledge.
-   - **Ask Teamwork Graph** lists the people connected to that prior work and their teams.
-   - **Create Jira investigation** shows a preview; **Confirm and create** creates the work item.
-6. On the board, create a work item with the summary `Power steering assist cuts out when turning at low speed`. Within a minute FieldSignal adds one comment. Open the work item, click the **Apps** button under the title and choose **FieldSignal** to see the panel. (A Jira admin can choose **Show for all work items** in the panel menu.)
-7. Open **Rovo chat**, choose the agent **FieldSignal Quality Assistant**, and try: `Show me new candidate signals`, `Who has context on this signal?`, `Prepare an investigation plan for <signal id>`, `What is the root cause?`
-8. To remove everything: Data Import > **Remove them** under both demo sections, then **Remove imported data**.
+## Page 3: Additional info (judges and organisers only)
 
-Notes for judges:
-- Jira may ask you to **Allow access** the first time; FieldSignal acts with your own permissions.
-- "Who has context?" needs the Teamwork Graph permissions granted for FieldSignal (Atlassian Administration > Connected apps > FieldSignal > Permissions). If they are off, the answer is empty rather than an error.
+**Submitter Type:** Team. **Country of Residence:** Pakistan. **Canadian province:** N/A. **Organization Name:** N/A. **Start date:** December 11, 2026 (the first build day on record; change it if the team started earlier).
+
+**Is your project new, or did it exist before October 27, 2026?**
+
+New
+
+**Installation link**
+
+Paste the link saved in `INSTALL_LINK.txt` (kept out of the repository). It covers Jira and Confluence.
+
+**Testing instructions**
+
+```
+All demo content is synthetic and labelled as such. Setup takes about three minutes.
+
+1. Open the installation link, click "Get app", choose your site, leave Jira and Confluence both ticked and click "Install". If one of the two shows "Installation failed", click "Install" again; the dialog retries only the one that failed.
+2. In Jira, open any project. In a team-managed project the FieldSignal tab is already there. In a company-managed project, add it from the "+" at the end of the project's tab bar.
+3. Settings tab: enter one Confluence space key under "Approved Confluence spaces", switch on "Post one comment when possible related history is found", and save.
+4. Quality Signals tab: click "Set up demo workspace". One click loads two synthetic complaint files (about 60 records), creates 4 synthetic past investigations in this project and 3 synthetic knowledge pages in the space. Wait about two minutes so Confluence can index the pages.
+5. Still on Quality Signals: open the signal on "Electric steering assist" with "View evidence".
+   - "Find previous investigations" lists the synthetic earlier investigation first and the 8D page under Confluence knowledge.
+   - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams.
+   - "Create Jira investigation" shows a preview; "Confirm and create" creates the work item.
+6. On the board, create a work item with the summary: Power steering assist cuts out when turning at low speed
+   Within a minute FieldSignal adds one comment. Open the work item, click the Apps button under the title and choose FieldSignal to see the panel. (A Jira admin can choose "Show for all work items" in the panel menu.)
+7. Open Rovo chat, choose the agent "FieldSignal Quality Assistant", and try:
+   - Show me new candidate signals
+   - Who has context on this signal?
+   - Prepare an investigation plan for <signal id>
+   - What is the root cause?
+8. Optional: on the Data Import tab, upload your own CSV. The required columns are listed there.
+9. To remove everything: Data Import tab, "Remove them" under both demo sections, then "Remove imported data".
+
+Notes:
+- Jira may ask you to "Allow access" the first time. FieldSignal acts with your own permissions.
+- Step 7 needs Rovo on the site. Without Rovo the rest of the app works; only the agent is missing.
+- "Who has context?" needs the Teamwork Graph permissions granted for FieldSignal (Atlassian Administration > Connected apps > FieldSignal). If they are off, the answer is empty rather than an error.
 - External MCP clients are off by default; a site admin enables the tools under Connected apps. Custom agents in Rovo Studio can use the tools without that step.
+```
+
+**App ID**
+
+d1499105-9a79-40c4-8825-cec02e4b6b0f
+
+**Explain how your project meets the main technology requirement**
+
+```
+FieldSignal is a Forge app. It uses only Forge modules and UI Kit and runs entirely on Atlassian: no external service, no egress, and the Forge Key-Value Store for all data.
+
+Jira: a project page for the signals, a work item panel, a trigger on work item creation, search with JQL, and creating work items and one comment through the Jira REST API.
+Confluence: search in approved spaces with CQL, and creating the demo knowledge pages through the Confluence REST API.
+Teamwork Graph: read-only queries through the Forge Teamwork Graph API for the people, teams and linked work around earlier investigations. They run as the person looking.
+Rovo: an agent (rovo:agent) with seven actions for listing and explaining signals, finding earlier work, checking a work item, finding who has context and preparing a draft.
+Atlassian MCP: the same seven actions exposed as tools through rovo:mcp, with app.rovo metadata so agents can find them.
+```
+
+**Which Category are you submitting your project into?**
+
+Apps for Specialized Industries
+
+**Please explain why you chose the above track**
+
+```
+FieldSignal is built for quality and engineering teams at automotive suppliers. Its vocabulary and its rules come from that work: complaint verbatims, 8D reports, FMEAs and control plans, component names and aliases, and the line between a candidate signal and a confirmed defect. The symptom dictionary is about steering, brakes, powertrain and vehicle electronics. A general software or business team would have no use for it, and an automotive quality engineer should recognise their week in it.
+```
+
+**Which Bonus Prize are you submitting your project into?**
+
+Selected: **Best apps with Teamwork Graph integration**. The form takes one. The project qualifies for three: Best Agents - Rovo/Assignable agents (`rovo:agent` with seven actions), Best apps with Teamwork Graph integration ("Who has context?" consumes the Teamwork Graph API), and Best app with Atlassian MCP (`rovo:mcp`, not yet called by an MCP client in testing).
+
+**Experience building with Forge**
+
+```
+What worked well: UI Kit let us build three tabs, a work item panel, tables and a chart without writing any CSS, and it looks like Jira because it is Jira's own components. Running every search with api.asUser() did most of our permission work for us, so we never had to build our own access checks. The Key-Value Store was enough for a few thousand records once we split the lists into chunks. Rovo actions and the MCP module share the same functions, so exposing the agent's tools over MCP took a few lines of manifest.
+
+What we struggled with: small limits that only show up at deploy time, such as 23 characters for a function key and 255 for an action description. The work item panel does not appear on a work item until someone adds it from the Apps button, which surprised us and will surprise users. Teamwork Graph returns empty rows instead of an error when a permission is missing, so we spent a while debugging a query that was fine. The installation link refuses a site that already has the development copy, so we had to uninstall it to test what judges would get, and Confluence needed a second click on Install.
+
+What we would improve: a manifest option to show a work item panel by default, a clear error from Teamwork Graph when a permission is missing, the deploy-time limits listed in one place, and a way to install development and production side by side from the installation link.
+```
+
+**Which AI tools have you leveraged while working on this project?**
+
+```
+Claude (Anthropic), through Claude Code, wrote most of the code, tests and documentation under our direction and review, and helped us draft this submission. We also used an AI assistant to iterate on the product specification before building. The product itself calls no external model: grouping and ranking are deterministic TypeScript, and the only AI in it is Atlassian's Rovo agent calling the app's read-only actions.
+```
+
+**Survey questions:** saved as "A lot" and "Likely"; change them to your own view. **The three eligibility checkboxes** and the terms box on the Submit page are left for the team's representative to tick.
+
+---
+
+## Before submitting
+
+1. Production must be on the same build as these instructions (the one-click demo setup and the 34-symptom dictionary). Redeploy production after the last change.
+2. Replace every `<...>` placeholder.
+3. Remove any feature whose live check in `README.md` is not marked as passed.
+4. Watch the video once against `docs/14_DEMO_VIDEO_SCRIPT.md`: no real manufacturer names, no third-party logos or music.

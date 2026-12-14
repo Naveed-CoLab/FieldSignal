@@ -67,6 +67,47 @@ describe('symptom dictionary', () => {
     expect(concepts('Constant stiffness rather than assist cutting out')).not.toContain('STEERING_ASSIST_INTERRUPTION');
   });
 
+  it('needs the context close to the phrase, so long narratives do not cross-match', () => {
+    // "assist" is far from "lost": no steering-assist symptom is read into this.
+    const long = 'Vehicle lost a wheel trim on the motorway. Dealer refitted it, checked tyre pressures, rotated the tyres, topped up washer fluid and confirmed that the lane keeping camera and steering assist were calibrated.';
+    expect(concepts(long)).not.toContain('STEERING_ASSIST_INTERRUPTION');
+    // Another kind of assist next to the phrase is a look-alike, not steering assist.
+    expect(concepts('Brake assist lost after the warning chime')).not.toContain('STEERING_ASSIST_INTERRUPTION');
+  });
+
+  it('covers symptom families beyond steering and brakes, each in several wordings', () => {
+    const cases: [string, string[]][] = [
+      ['AIR_CONDITIONING_NOT_COOLING', ['A/C blows warm air after ten minutes', 'Air conditioning stopped cooling on a hot day', 'Climate control only hot air from the vents']],
+      ['DISPLAY_FREEZE_OR_BLANK', ['Touchscreen goes black and reboots', 'Infotainment display frozen, not responding to touch', 'Head unit restarts by itself']],
+      ['DOOR_LATCH_FAULT', ['Rear door will not latch in cold weather', 'Tailgate pops open on rough roads', 'Driver door fails to lock with the remote']],
+      ['WINDOW_INOPERATIVE', ['Passenger window stuck halfway', 'Driver window wont go up', 'Window regulator failed, glass dropped into the door']],
+      ['CHARGING_FAULT', ['Charging stops after a few minutes', 'Car will not charge at home wallbox', 'Charge error shown when plugged in']],
+      ['LOSS_OF_MOTIVE_POWER', ['Engine stalls at junctions', 'Car shut off while driving', 'Vehicle lost all power on the motorway']],
+      ['WATER_INGRESS', ['Water ingress into the boot', 'Wet carpet in the passenger footwell', 'Condensation inside the headlamp']],
+    ];
+    for (const [concept, texts] of cases) for (const t of texts) expect(concepts(t), t).toContain(concept);
+  });
+
+  it('keeps look-alike faults on neighbouring parts apart', () => {
+    expect(concepts('Driver window wont close fully and drops into the door')).toEqual(['WINDOW_INOPERATIVE']);
+    expect(concepts('Radio cuts out while driving the car')).toEqual([]);
+    expect(concepts('Control unit gets hot after 20 minutes')).toEqual(['MODULE_OVERHEAT']);
+    expect(concepts('No loss of cooling from the air conditioning was found')).not.toContain('AIR_CONDITIONING_NOT_COOLING');
+  });
+
+  it('does not read a symptom into what might happen', () => {
+    expect(concepts('Low oil level may lead to engine failure and stall')).toEqual([]);
+    expect(concepts('I stopped driving because the engine could overheat')).toEqual([]);
+    // Neither asserted nor negated: it must not cancel a real report of the same symptom.
+    const c = buildCorpus([
+      { id: 'a', text: 'Engine stalls at junctions' },
+      { id: 'b', text: 'Engine stalled twice this week. Dealer says a faulty sensor may cause the engine to stall.' },
+    ]);
+    expect(pairFeatures(c, 'a', 'b').contextCompatibility).toBe(1);
+    // "would" describes something that does happen.
+    expect(concepts('The engine would stall at every junction')).toContain('LOSS_OF_MOTIVE_POWER');
+  });
+
   it('reports which phrase and entry produced a mapping', () => {
     const [m] = extractConcepts(EXAMPLE_2);
     expect(m).toMatchObject({ concept: 'STEERING_ASSIST_INTERRUPTION', matchedPhrase: 'cuts out', entryId: 'steer-assist-interrupt-1' });
@@ -88,8 +129,9 @@ describe('pair scoring', () => {
     { id: 'heavy', text: 'Heavy steering at all speeds since delivery, increased steering effort' },
     { id: 'vib', text: 'Steering wheel vibration at highway speed above 110' },
     { id: 'neg', text: 'Steering inspected after alignment, no loss of assist observed' },
-    { id: 'cam', text: 'Rear camera image flickers when reverse gear is selected' },
-    { id: 'cam2', text: 'Rear camera picture flickers in reverse' },
+    // A symptom the dictionary does not cover, to exercise the wording-only path.
+    { id: 'cam', text: 'Cup holder insert comes loose when a bottle is removed' },
+    { id: 'cam2', text: 'Cup holder insert comes loose every time a bottle is taken out' },
   ];
   const corpus = buildCorpus(docs);
 
@@ -250,5 +292,40 @@ describe('demo dataset end to end', () => {
   it('leaves missing-component records ungrouped instead of guessing', () => {
     const missing = ungrouped.filter((u) => u.reason === 'missing_component').map((u) => u.id.split('\u0000')[1]);
     expect(missing).toEqual(['DEMO-027', 'DEMO-028', 'DEMO-029']);
+  });
+});
+
+describe('second demo dataset end to end', () => {
+  const csv = readFileSync(fileURLToPath(new URL('../datasets/demo/complaints-b.csv', import.meta.url)), 'utf8');
+  const report = importCsv(csv);
+  const { groups, ungrouped } = suggestGroups(report.accepted, DEFAULT_GROUPING);
+  const shortIds = (ids: string[]) => ids.map((id) => id.split('\u0000')[1]!).sort();
+  const members = (concept: string) => shortIds(groups.find((g) => g.concepts.includes(concept))!.memberIds);
+
+  it('imports with one duplicate and one rejected row', () => {
+    expect(report.totalRows).toBe(32);
+    expect(report.accepted).toHaveLength(30);
+    expect(report.duplicates.map((d) => d.sourceRecordId)).toEqual(['DEMOB-009']);
+    expect(report.rejected.map((e) => [e.field, e.rowNumber])).toEqual([['observed_date', 32]]);
+  });
+
+  it('finds five symptom groups on parts the first dataset does not touch', () => {
+    expect(members('AIR_CONDITIONING_NOT_COOLING')).toEqual(['DEMOB-001', 'DEMOB-002', 'DEMOB-003', 'DEMOB-004', 'DEMOB-005', 'DEMOB-006']);
+    expect(members('DISPLAY_FREEZE_OR_BLANK')).toEqual(['DEMOB-009', 'DEMOB-010', 'DEMOB-011', 'DEMOB-012', 'DEMOB-013']);
+    expect(members('DOOR_LATCH_FAULT')).toEqual(['DEMOB-015', 'DEMOB-016', 'DEMOB-017', 'DEMOB-018']);
+    expect(members('CHARGING_FAULT')).toEqual(['DEMOB-020', 'DEMOB-021', 'DEMOB-022', 'DEMOB-023']);
+    expect(members('WINDOW_INOPERATIVE')).toEqual(['DEMOB-024', 'DEMOB-025', 'DEMOB-026']);
+  });
+
+  it('keeps same-part records with another or a negated symptom out', () => {
+    const alone = ungrouped.filter((u) => u.reason === 'no_qualifying_pair').map((u) => u.id.split('\u0000')[1]);
+    expect(alone).toEqual(['DEMOB-007', 'DEMOB-008', 'DEMOB-014', 'DEMOB-019']);
+  });
+
+  it('groups a symptom the dictionary does not know by wording alone, and says so', () => {
+    const g = groups.find((x) => x.component === 'Seat heater')!;
+    expect(shortIds(g.memberIds)).toEqual(['DEMOB-027', 'DEMOB-028']);
+    expect(g.concepts).toEqual([]);
+    expect(g.explanation).toMatch(/lexical evidence only/);
   });
 });
