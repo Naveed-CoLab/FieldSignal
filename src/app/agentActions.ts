@@ -1,3 +1,4 @@
+import { closureSourceText, REPORTED_AGAIN_CAVEAT } from '../domain/closure';
 import { conceptName } from '../domain/concepts';
 import { isSyntheticItem, type HistoryResult } from '../domain/history';
 import type { AliasMap } from '../domain/normalize';
@@ -112,6 +113,7 @@ function summariseResult(r: HistoryResult) {
     path: r.item.path,
     type: r.item.source === 'jira' ? r.item.typeName : (r.documentType ?? 'page'),
     status: r.item.status,
+    closedOn: r.item.closure?.closedOn ?? null,
     updated: r.item.date ? day(r.item.date) : null,
     rankingScore: r.score,
     coverage: r.coverage,
@@ -146,6 +148,18 @@ function summariseHistory(history: HistoryResponse) {
     priorJiraInvestigations: summariseOutcome(history.jira, history.searchedProjects.length > 0 ? `Jira project ${history.searchedProjects.join(', ')}` : 'Jira (no project configured)'),
     confluenceKnowledge: summariseOutcome(history.confluence, history.searchedSpaces.length > 0 ? `Confluence space ${history.searchedSpaces.join(', ')}` : 'Confluence (no approved spaces configured)'),
     caveat: CAVEAT_HISTORY,
+    // An observed fact from recorded dates. The agent may state it, with the caveat, and nothing more.
+    reportedAgainAfterClosure: history.reportedAgain.map((r) => ({
+      earlierWorkItem: r.id,
+      title: r.title,
+      closedOn: r.closedOn,
+      closureDateSource: closureSourceText(r.closedSource, r.closedOn),
+      sharedSymptom: r.sharedConcepts.map(conceptName).join(', '),
+      ...(history.reportedAgainSubject === 'records'
+        ? { complaintRecordsDatedAfterClosure: r.after, complaintRecordsInSignal: r.total, firstAfterClosure: r.firstAfter, latestAfterClosure: r.lastAfter }
+        : { thisIssueWasCreatedAfterClosure: true, issueCreatedOn: r.firstAfter }),
+    })),
+    reportedAgainCaveat: history.reportedAgain.length > 0 ? REPORTED_AGAIN_CAVEAT : null,
   };
 }
 
@@ -157,6 +171,7 @@ export async function findRelatedInvestigations(service: FieldSignalService, por
     query: queryForSignal(detail.group, detail.records, config.aliases as AliasMap, config),
     excludeIssueKeys: detail.investigations.map((l) => l.issueKey),
     fallbackProjectKey,
+    datedItems: { dates: detail.records.map((r) => r.observedAt), subject: 'records' },
   });
   return {
     found: true as const,

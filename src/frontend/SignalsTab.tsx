@@ -97,10 +97,13 @@ export const SignalsTab = ({ refreshKey, siteUrl, projectKey, onDemoSetup }: { r
       {
         key: 'state',
         content: (
-          <Inline space="space.050" alignBlock="center" shouldWrap>
-            <Lozenge appearance={stateAppearance(s.state)}>{stateLabel(s.state)}</Lozenge>
-            {s.investigationKeys.length > 0 && <Text>{s.investigationKeys.join(', ')}</Text>}
-          </Inline>
+          <Stack space="space.050">
+            <Inline space="space.050" alignBlock="center" shouldWrap>
+              <Lozenge appearance={stateAppearance(s.state)}>{stateLabel(s.state)}</Lozenge>
+              {s.investigationKeys.length > 0 && <Text>{s.investigationKeys.join(', ')}</Text>}
+            </Inline>
+            {s.reportedAgainAfterClosure > 0 && <Lozenge appearance="removed">Reported again</Lozenge>}
+          </Stack>
         ),
       },
       {
@@ -140,6 +143,11 @@ export const SignalsTab = ({ refreshKey, siteUrl, projectKey, onDemoSetup }: { r
         rowsPerPage={10}
         emptyView={<Text>No groups were suggested. Records without a qualifying match stay as individual records.</Text>}
       />
+      {list.signals.some((s) => s.reportedAgainAfterClosure > 0) && (
+        <Text>
+          Reported again: when someone last checked that signal, some of its complaint records were dated after earlier work on the same symptom was closed. Open the signal and search to see which work item, with your own permissions.
+        </Text>
+      )}
     </Stack>
   );
 };

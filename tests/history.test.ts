@@ -278,6 +278,21 @@ describe('buildIssueContext', () => {
     expect(ctx.history).toBeNull();
     expect(ctx.noRecords).toBe(true);
   });
+
+  it('gives a quick first answer with the related signals only, without searching Jira or Confluence', async () => {
+    const service = await seededService();
+    const { groups, records } = await service.signalsAndRecords();
+    const port = new FakePort(demoJira, demoPages, issue);
+    const quick = await buildIssueContext(port, CONFIG, 'KAN-9', groups, records, 'signals_only');
+    expect(quick).toMatchObject({ state: 'ok', history: null, historyPending: true });
+    expect(quick.relatedSignals[0]).toMatchObject({ component: 'Electric steering assist', recordCount: 9 });
+    expect(port.jql).toEqual([]);
+    expect(port.cql).toEqual([]);
+    // The full answer has the same signals and is not marked as pending.
+    const full = await buildIssueContext(port, CONFIG, 'KAN-9', groups, records);
+    expect(full.relatedSignals).toEqual(quick.relatedSignals);
+    expect(full.historyPending).toBeUndefined();
+  });
 });
 
 describe('demo history loader', () => {

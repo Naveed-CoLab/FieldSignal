@@ -90,6 +90,23 @@ export interface SignalListItem {
   state: ReviewState;
   /** Jira issues a person created from or linked to this signal. */
   investigationKeys: string[];
+  /**
+   * Records found dated after closed work on the same symptom, as of the last time someone checked
+   * this signal. 0 when none, or never checked. Carries no issue key, title or date.
+   */
+  reportedAgainAfterClosure: number;
+}
+
+/**
+ * What the last check found for one signal. Deliberately holds only counts: the list is shown to
+ * everyone who can open the project page, so it must not name an issue they may not be able to open.
+ */
+export interface ReportedAgainFlag {
+  /** From the history search: earlier closed work on the same symptom concept. */
+  earlier: number;
+  /** From the signal's own investigations. */
+  own: number;
+  checkedAt: string;
 }
 
 export interface SignalDetail {
@@ -114,6 +131,7 @@ const KEY = {
   imports: 'imports',
   decisions: 'decisions',
   investigations: 'investigations',
+  reportedAgain: 'reportedAgain',
 } as const;
 
 const MAX_LINKS = 500;
@@ -247,7 +265,13 @@ export class FieldSignalService {
   }
 
   async listSignals(): Promise<{ signals: SignalListItem[]; recordCount: number; syntheticOnly: boolean; syntheticCount: number }> {
-    const [groups, decisions, all, links] = await Promise.all([this.signals.readAll(), this.decisions(), this.records.readAll(), this.investigationLinks()]);
+    const [groups, decisions, all, links, flags] = await Promise.all([
+      this.signals.readAll(),
+      this.decisions(),
+      this.records.readAll(),
+      this.investigationLinks(),
+      this.reportedAgainFlags(),
+    ]);
     return {
       signals: groups.map((g) => ({
         id: g.id,
@@ -261,6 +285,7 @@ export class FieldSignalService {
         lowCohesion: g.lowCohesion,
         state: decisions[g.id]?.state ?? 'candidate',
         investigationKeys: links.filter((l) => linkApplies(l, g)).map((l) => l.issueKey),
+        reportedAgainAfterClosure: Math.max(flags[g.id]?.earlier ?? 0, flags[g.id]?.own ?? 0),
       })),
       recordCount: all.length,
       syntheticOnly: all.length > 0 && all.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
@@ -311,6 +336,33 @@ export class FieldSignalService {
     decisions[id] = { state, reason: reason.trim().slice(0, 500), actorAccountId, decidedAt: this.now().toISOString() };
     await this.kv.set(KEY.decisions, decisions);
     return { ok: true };
+  }
+
+  // ---- reported again after closure ---------------------------------------------
+
+  private async reportedAgainFlags(): Promise<Record<string, ReportedAgainFlag>> {
+    return (await this.kv.get<Record<string, ReportedAgainFlag>>(KEY.reportedAgain)) ?? {};
+  }
+
+  /**
+   * Remember, for the signal list, how many records a check found dated after closed work.
+   * A count of 0 clears that source. Flags of signals that no longer exist are dropped.
+   */
+  async noteReportedAgain(signalId: string, source: 'earlier' | 'own', after: number): Promise<void> {
+    const [groups, flags] = await Promise.all([this.signals.readAll(), this.reportedAgainFlags()]);
+    const current = new Set(groups.map((g) => g.id));
+    if (!current.has(signalId)) return;
+    const count = Math.max(0, Math.floor(after));
+    const previous = flags[signalId];
+    const stale = Object.keys(flags).some((id) => !current.has(id));
+    if (!stale && (previous?.[source] ?? 0) === count) return;
+    const kept: Record<string, ReportedAgainFlag> = {};
+    for (const [id, flag] of Object.entries(flags)) if (current.has(id)) kept[id] = flag;
+    const next: ReportedAgainFlag = { earlier: previous?.earlier ?? 0, own: previous?.own ?? 0, checkedAt: this.now().toISOString() };
+    next[source] = count;
+    if (next.earlier === 0 && next.own === 0) delete kept[signalId];
+    else kept[signalId] = next;
+    await this.kv.set(KEY.reportedAgain, kept);
   }
 
   // ---- investigations linked to signals ----------------------------------------
@@ -369,6 +421,7 @@ export class FieldSignalService {
     await this.kv.delete(KEY.imports);
     // Links point at signals that no longer exist. The Jira issues themselves are left alone.
     await this.kv.delete(KEY.investigations);
+    await this.kv.delete(KEY.reportedAgain);
   }
 }
 

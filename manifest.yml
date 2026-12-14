@@ -6,6 +6,7 @@ modules:
         function: resolver
       render: native
       title: FieldSignal
+      icon: resource:icons;fieldsignal-icon.svg
   jira:issuePanel:
     - key: fieldsignal-issue-panel
       resource: panel
@@ -13,7 +14,7 @@ modules:
         function: resolver
       render: native
       title: FieldSignal
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: resource:icons;fieldsignal-icon.svg
   rovo:agent:
     - key: fieldsignal-quality-agent
       name: FieldSignal Quality Assistant
@@ -49,12 +50,18 @@ modules:
         Report the people, their recorded connections and their teams exactly as returned. A connection is a recorded fact
         from Teamwork Graph; never call someone responsible, an owner of the problem, or an expert because of it.
 
+        When an action returns items under reportedAgainAfterClosure, put that first as an observed fact: name the earlier
+        work item, the day it was closed, and how many complaint records are dated after that day (or that this issue was
+        created after it). Then give reportedAgainCaveat in full. This is a comparison of recorded dates. Never say that the
+        earlier corrective action failed, did not work or was ineffective, and never say why the reports continued.
+
         When results are marked as synthetic demo content, say so.
         Keep answers short and structured. Put the most relevant finding first, then the evidence, then unknowns.
       conversationStarters:
         - Show me new candidate signals
         - Have we investigated something like this before?
         - Check this issue for related history
+        - Did this come back after it was closed?
         - Why were these records grouped?
         - Which records are missing a component?
         - Prepare an investigation plan for a signal
@@ -117,7 +124,7 @@ modules:
       name: Find related investigations
       function: actionFindRelated
       actionVerb: GET
-      description: For one candidate signal, searches the configured Jira project and approved Confluence spaces with the asking user's permissions and returns ranked prior investigations and knowledge pages with the reasons for each.
+      description: For one candidate signal, searches the configured Jira project and approved Confluence spaces as the asking user. Returns ranked prior investigations and pages with reasons, and whether complaints are dated after earlier work on the symptom was closed.
       inputs:
         signalId:
           title: Signal id
@@ -128,7 +135,7 @@ modules:
       name: Check an issue for related history
       function: actionCheckIssue
       actionVerb: GET
-      description: For one Jira issue, returns candidate signals that may relate to it and prior investigations and knowledge pages the asking user can access, excluding the issue itself. Use when the user asks whether an issue has been seen before.
+      description: For one Jira issue, returns candidate signals that may relate to it, prior work and pages the asking user can access, and whether it was created after earlier work on the symptom was closed. Use when asked if an issue was seen before or came back.
       inputs:
         issueKey:
           title: Issue key
@@ -205,6 +212,9 @@ resources:
     path: src/frontend/index.tsx
   - key: panel
     path: src/frontend/issuePanel.tsx
+  # Static files: the app icon shown on the project tab and in the work item's Apps menu.
+  - key: icons
+    path: assets/icons
 permissions:
   scopes:
     # Forge Key-Value Store for imported records, signals, decisions and settings.

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { call } from './api';
-import { Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Label, BarChart, Lozenge, SectionMessage, Spinner, Stack, Tag, TagGroup, Text, TextArea } from '@forge/react';
+import { Box, Button, ButtonGroup, DynamicTable, Heading, Inline, Label, BarChart, Lozenge, SectionMessage, Spinner, Stack, Text, TextArea } from '@forge/react';
 import type { HistoryResponse } from '../app/historySearch';
+import type { ClosureRecurrence } from '../domain/closure';
 import type { ReviewState, SignalDetail } from '../app/service';
-import { HistoryView } from './HistoryView';
+import { HistoryView, ReportedAgain } from './HistoryView';
 import { InvestigationSection } from './InvestigationSection';
 import { OrgContextSection } from './OrgContextSection';
 import { CANDIDATE_CAVEAT, conceptLabel, formatDate, shortRecordId, stateAppearance, stateLabel, triageAppearance, triageLabel } from './format';
@@ -16,6 +17,11 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
   const [saving, setSaving] = useState(false);
   // undefined = not searched yet, 'loading', 'failed', or the response.
   const [history, setHistory] = useState<HistoryResponse | 'loading' | 'failed' | undefined>(undefined);
+  // Records dated after one of this signal's own investigations was closed. Checked when the page opens.
+  const [ownRecurrence, setOwnRecurrence] = useState<ClosureRecurrence[]>([]);
+  // The pair scores and the weekly chart are the proof behind the grouping, kept one click away
+  // so the page leads with the records and the search for earlier work.
+  const [showScores, setShowScores] = useState(false);
 
   const findHistory = async () => {
     setHistory('loading');
@@ -32,6 +38,12 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
       setDetail(await call<SignalDetail | null>('getSignal', { id }));
     } catch (e) {
       setDetail(null);
+    }
+    // A separate, small call: it reads the linked Jira issues with the viewer's own permissions.
+    try {
+      setOwnRecurrence((await call<ClosureRecurrence[] | null>('getOwnRecurrence', { id })) ?? []);
+    } catch (e) {
+      setOwnRecurrence([]);
     }
   }, [id]);
 
@@ -69,6 +81,8 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
 
   const { group } = detail;
   const calibrated = group.versions.thresholdSource === 'calibrated';
+  const searched = history !== undefined && history !== 'loading' && history !== 'failed' ? history : null;
+  const reportedAgain = [...ownRecurrence, ...(searched?.reportedAgain ?? [])];
 
   const recordRows = detail.records.map((r) => ({
     key: r.id,
@@ -95,6 +109,14 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
     ],
   }));
 
+  /** One fact in the summary row at the top of the page. */
+  const fact = (label: string, value: string) => (
+    <Stack space="space.0">
+      <Text size="small" color="color.text.subtlest">{label}</Text>
+      <Text weight="bold">{value}</Text>
+    </Stack>
+  );
+
   return (
     <Stack space="space.300">
       <Inline space="space.200" alignBlock="center">
@@ -104,8 +126,19 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
         <Lozenge appearance={triageAppearance(group.triage.priority)}>{triageLabel(group.triage.priority)}</Lozenge>
       </Inline>
 
+      {/* The page in one line: what, how many, when, and whether someone is already on it. */}
+      <Inline space="space.400" alignBlock="start" shouldWrap>
+        {fact('Shared symptom', group.concepts.length > 0 ? group.concepts.map(conceptLabel).join(', ') : 'Similar wording only')}
+        {fact('Complaint records', String(detail.records.length))}
+        {fact('Observed', `${formatDate(group.firstObservedAt)} to ${formatDate(group.lastObservedAt)}`)}
+        {fact('Jira investigation', detail.investigations.length > 0 ? detail.investigations.map((l) => l.issueKey).join(', ') : 'None yet')}
+      </Inline>
+
+      <ReportedAgain items={reportedAgain} subject="records" siteUrl={siteUrl} />
+
       <SectionMessage appearance="information" title="Why these records were grouped">
         <Text>{group.explanation}</Text>
+        <Text>{`Triage rule that fired: ${group.triage.rule}`}</Text>
         <Text>{CANDIDATE_CAVEAT}</Text>
       </SectionMessage>
 
@@ -114,24 +147,6 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
           <Text>Some records are linked only through other records, not directly to each other. Consider splitting before confirming.</Text>
         </SectionMessage>
       )}
-
-      <Stack space="space.100">
-        <Heading size="small">Shared symptom</Heading>
-        {group.concepts.length > 0 ? (
-          <TagGroup>
-            {group.concepts.map((c) => (
-              <Tag key={c} text={conceptLabel(c)} />
-            ))}
-          </TagGroup>
-        ) : (
-          <Text>No curated symptom concept applied. The suggestion is based on similar wording only.</Text>
-        )}
-        <Text>{`Triage rule that fired: ${group.triage.rule}`}</Text>
-        <Text>
-          {`Observed ${formatDate(group.firstObservedAt)} to ${formatDate(group.lastObservedAt)}. Pair scores from ${group.weakestPair.toFixed(2)} to ${group.strongestPair.toFixed(2)}. ` +
-            `${calibrated ? 'Calibrated' : 'Uncalibrated starting'} threshold ${group.versions.threshold}. Engine ${group.versions.engine}, dictionary ${group.versions.dictionary}.`}
-        </Text>
-      </Stack>
 
       <Stack space="space.100">
         <Heading size="small">{`Records in this signal (${detail.records.length})`}</Heading>
@@ -149,9 +164,15 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
           rows={recordRows}
           rowsPerPage={10}
         />
+        <Inline space="space.100" alignBlock="center">
+          <Button appearance="subtle" onClick={() => setShowScores(!showScores)}>
+            {showScores ? 'Hide weekly counts and pair scores' : 'Show weekly counts and pair scores'}
+          </Button>
+          <Text size="small" color="color.text.subtlest">How each pair of records scored, and how many arrived each week.</Text>
+        </Inline>
       </Stack>
 
-      {detail.borderlineRecords.length > 0 && (
+      {showScores && detail.borderlineRecords.length > 0 && (
         <Stack space="space.100">
           <Heading size="small">Possible related records (not included)</Heading>
           {detail.borderlineRecords.map((r) => (
@@ -160,7 +181,7 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
         </Stack>
       )}
 
-      {detail.trend.length > 1 && (
+      {showScores && detail.trend.length > 1 && (
         <Stack space="space.100">
           <Heading size="small">Records per week</Heading>
           <BarChart
@@ -174,30 +195,35 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
         </Stack>
       )}
 
-      <Stack space="space.100">
-        <Heading size="small">Pair evidence</Heading>
-        <DynamicTable
-          label="Pair-level scores, strongest first"
-          head={{
-            cells: [
-              { key: 'pair', content: 'Record pair' },
-              { key: 'score', content: 'Combined score' },
-              { key: 'concept', content: 'Symptom concept match' },
-              { key: 'word', content: 'Word similarity' },
-              { key: 'char', content: 'Character similarity' },
-            ],
-          }}
-          rows={pairRows}
-          rowsPerPage={10}
-        />
-        <Text>Scores order and explain suggestions. They are not probabilities.</Text>
-      </Stack>
+      {showScores && (
+        <Stack space="space.100">
+          <Heading size="small">Pair evidence</Heading>
+          <DynamicTable
+            label="Pair-level scores, strongest first"
+            head={{
+              cells: [
+                { key: 'pair', content: 'Record pair' },
+                { key: 'score', content: 'Combined score' },
+                { key: 'concept', content: 'Symptom concept match' },
+                { key: 'word', content: 'Word similarity' },
+                { key: 'char', content: 'Character similarity' },
+              ],
+            }}
+            rows={pairRows}
+            rowsPerPage={10}
+          />
+          <Text>
+            {`Scores order and explain suggestions. They are not probabilities. Pair scores from ${group.weakestPair.toFixed(2)} to ${group.strongestPair.toFixed(2)}. ` +
+              `${calibrated ? 'Calibrated' : 'Uncalibrated starting'} threshold ${group.versions.threshold}. Engine ${group.versions.engine}, dictionary ${group.versions.dictionary}.`}
+          </Text>
+        </Stack>
+      )}
 
       <Stack space="space.100">
         <Heading size="small">Have we investigated something like this before?</Heading>
         <Text>Searches the configured Jira project and approved Confluence spaces with your own permissions.</Text>
         <Inline space="space.100" alignBlock="center">
-          <Button isDisabled={history === 'loading'} onClick={() => void findHistory()}>
+          <Button appearance={history === undefined ? 'primary' : 'default'} isDisabled={history === 'loading'} onClick={() => void findHistory()}>
             {history === undefined ? 'Find previous investigations' : 'Search again'}
           </Button>
           {history === 'loading' && <Spinner size="small" label="Searching Jira and Confluence" />}
@@ -207,8 +233,8 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
             <Text>The search did not complete. This does not mean nothing exists. If Jira asked you to allow access, accept and search again.</Text>
           </SectionMessage>
         )}
-        {history !== undefined && history !== 'loading' && history !== 'failed' && <HistoryView history={history} siteUrl={siteUrl} />}
-        {history !== undefined && history !== 'loading' && history !== 'failed' && <OrgContextSection history={history} />}
+        {searched && <HistoryView history={searched} siteUrl={siteUrl} />}
+        {searched && <OrgContextSection history={searched} />}
       </Stack>
 
       <InvestigationSection detail={detail} siteUrl={siteUrl} projectKey={projectKey} onChanged={load} />

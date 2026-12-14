@@ -24,3 +24,23 @@ Options:
 - `--unmatched "<NHTSA CATEGORY>"`: print the start of unmatched complaints in one category. Use it on a tuning set only, never on the held-out set.
 
 Do not commit complaint text. Keep a held-out set that is run once, after the dictionary is frozen.
+
+## recall-retrospective.ts
+
+Asks whether complaints of the same symptom were already groupable before each recall of a vehicle was filed. Result and method: `datasets/benchmark/RECALL_RETROSPECTIVE.md` (the answer is mostly no).
+
+1. Put the complaint files in set folders and the recall files in a `recalls` folder with the same file names, all **outside the repository**:
+
+   ```
+   curl "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=<make>&model=<model>&modelYear=<year>" -o <folder>/held/<make>_<model>_<year>.json
+   curl "https://api.nhtsa.gov/recalls/recallsByVehicle?make=<make>&model=<model>&modelYear=<year>" -o <folder>/recalls/<make>_<model>_<year>.json
+   ```
+
+2. Bundle and run:
+
+   ```
+   npx esbuild tools/recall-retrospective.ts --bundle --platform=node --format=cjs --outfile=<folder>/retro.cjs
+   node <folder>/retro.cjs <folder>
+   ```
+
+It prints one line per recall and a summary per set. The method is written at the top of the script; do not change it after looking at results.

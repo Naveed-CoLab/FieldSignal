@@ -4,7 +4,7 @@ import type { IssueContext } from '../app/historySearch';
 import type { LinkInvestigationResult } from '../app/investigations';
 import { call } from './api';
 import { conceptLabel, formatDate, triageAppearance, triageLabel } from './format';
-import { HistoryView } from './HistoryView';
+import { HistoryView, ReportedAgain } from './HistoryView';
 import { OrgContextSection } from './OrgContextSection';
 
 /**
@@ -31,9 +31,20 @@ const Panel = () => {
     if (!issueKey) return;
     setData(undefined);
     setFailed(false);
+    // Two calls start together. The quick one (signals only) is shown as soon as it arrives;
+    // the full one replaces it when the Jira and Confluence searches finish.
+    let fullArrived = false;
+    void call<PanelData | null>('getIssueSignals', { issueKey })
+      .then((quick) => {
+        if (!fullArrived && quick && quick.state === 'ok') setData(quick);
+      })
+      .catch(() => undefined);
     try {
-      setData(await call<PanelData | null>('getIssueContext', { issueKey }));
+      const full = await call<PanelData | null>('getIssueContext', { issueKey });
+      fullArrived = true;
+      setData(full);
     } catch (e) {
+      fullArrived = true;
       setFailed(true);
     }
   }, [issueKey]);
@@ -90,6 +101,8 @@ const Panel = () => {
           <Button appearance="subtle" onClick={() => void load()}>Refresh</Button>
         </Inline>
 
+        {data.history && <ReportedAgain items={data.history.reportedAgain} subject={data.history.reportedAgainSubject} siteUrl={siteUrl} />}
+
         <Stack space="space.100">
           <Heading size="small">Related candidate signals</Heading>
           {data.noRecords && <Text>No complaint records have been imported yet, so there are no signals to compare with. Import a CSV from the FieldSignal tab of the project.</Text>}
@@ -131,6 +144,12 @@ const Panel = () => {
           </SectionMessage>
         )}
 
+        {data.historyPending && (
+          <Inline space="space.100" alignBlock="center">
+            <Spinner size="small" label="Searching Jira and Confluence" />
+            <Text>Searching Jira and Confluence for earlier work, with your own permissions.</Text>
+          </Inline>
+        )}
         {data.history && <HistoryView history={data.history} siteUrl={siteUrl} />}
         {data.history && <OrgContextSection history={data.history} />}
         {data.backgroundCheckedAt && <Text>{`A background recurrence check also ran when this issue was created (${formatDate(data.backgroundCheckedAt)}). What you see above was searched just now with your own permissions.`}</Text>}

@@ -52,3 +52,17 @@ Order of the final video: opening hook (three customer wordings, then the produc
 The first version (static cards, footage on a plain background) is kept as `video/out/FieldSignal_demo_v1.mp4`.
 
 Scenes recorded on the development site (`one-atlas-isio`, project AUTO), so the app tab shows a "Dev" tag. The Rovo agent cannot be recorded on the production test site, which has no Rovo.
+
+## The 2-minute cut (14 December 2026, current)
+
+The video was cut from 3:15 to 2:09 at the team's request: problem first, a fast demo, then numbers. The 3-minute version is kept as `video/out/FieldSignal_demo_3min.mp4` and is built by `video/build_final_v2.py`.
+
+| Time | Section | What is on screen |
+|---|---|---|
+| 0:00 | Hook (`mg_hook`) | "Your customers have already told you about your next quality problem." Three complaint wordings, 3 reports / 3 wordings / 1 fault / 0 connections, then the FieldSignal title |
+| 0:25 | Why we built it (`mg_why`) | IATF top-ten chart (problem solving 12.16%, next clause 5.62%); the IATF Sanctioned Interpretation on prevention of recurrence; "The evidence exists. It is scattered": complaints, Jira, Confluence, people |
+| 0:52 | Demo, eight beats (`d1` to `d8`) | 59 records to 11 signals; the evidence; history search; "reported again after closure"; Teamwork Graph (person, four teams, page owner); create investigation; the work item panel; the Rovo agent declining to guess a root cause |
+| 1:43 | Metrics (`mg_metrics`) | Held-out public complaints: 1,128, 43% matched, 49 of 50 sampled matches right (one reviewer); 189 tests, 7 agent actions also offered as MCP tools, 0 services outside Atlassian |
+| 2:01 | Close (`mg_close`) | Tagline, technology chips, where the install link is |
+
+The demo beats are slices of two new recordings on development 4.6.0 (`v2_flow`, `v2_panel`) and two earlier ones (`s07_create`, `s11_rootcause`). Loading spinners are cut out; footage plays at up to 1.8 times real speed. The recall retrospective is not in the video because its result is mostly negative and it measures something the app does not claim.

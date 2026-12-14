@@ -4,7 +4,7 @@
  */
 export const DEMO_HISTORY = {
   "_about": "Synthetic prior engineering history for the FieldSignal demo workspace. Every item is invented. Loaded only by the explicit 'Load demo workspace' action and removed by 'Remove demo data'. See docs/10_DEMO_DATA_POLICY.md.",
-  "version": "demo-history-0.1.0",
+  "version": "demo-history-0.2.0",
   "titlePrefix": "SYNTHETIC DEMO — NOT REAL CUSTOMER HISTORY",
   "label": "fieldsignal-demo",
   "banner": "Synthetic demonstration content. Not a real investigation by any manufacturer or supplier.",
@@ -23,6 +23,7 @@ export const DEMO_HISTORY = {
         "platform-a"
       ],
       "status": "Done",
+      "closedOn": "2026-08-20",
       "description": "Field returns show intermittent loss of electric power steering assist during low-speed manoeuvres (parking, full lock). Assist recovers without intervention; no DTC stored in most cases. Bench analysis of returned units reproduced short torque-sensor signal dropouts under vibration. Containment and corrective action are documented in the linked 8D page. Associated with connector lot range under review; association only, not a confirmed cause for other platforms."
     },
     {
@@ -39,6 +40,7 @@ export const DEMO_HISTORY = {
         "platform-a"
       ],
       "status": "Done",
+      "closedOn": "2026-06-12",
       "description": "Customers report heavy steering at all speeds during cold starts. Effort is constantly high rather than intermittent. Investigation traced increased rack friction to grease viscosity at low temperature. Unrelated to assist interruption events."
     },
     {
@@ -55,6 +57,7 @@ export const DEMO_HISTORY = {
         "platform-b"
       ],
       "status": "Done",
+      "closedOn": "2026-07-03",
       "description": "Low-speed brake squeal reported on Platform-B after overnight parking in damp weather. Pad shim revision evaluated. No safety effect identified by the investigating team."
     },
     {

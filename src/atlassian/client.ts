@@ -2,6 +2,7 @@ import api, { route } from '@forge/api';
 import type { DemoPagePort } from '../app/demoPages';
 import type { AtlassianPort, IssueDetail, PortSearchResult } from '../app/historySearch';
 import type { GraphPort } from '../app/orgContext';
+import { closureOf } from '../domain/closure';
 import { adfToText, cleanExcerpt, type HistoryCandidate } from '../domain/history';
 
 /**
@@ -18,7 +19,7 @@ import { adfToText, cleanExcerpt, type HistoryCandidate } from '../domain/histor
  */
 
 const JSON_HEADERS = { Accept: 'application/json' };
-const ISSUE_FIELDS = 'summary,description,components,labels,issuetype,status,updated,created,project';
+const ISSUE_FIELDS = 'summary,description,components,labels,issuetype,status,updated,created,project,resolutiondate,statuscategorychangedate';
 
 type FailureState = Exclude<PortSearchResult['state'], 'ok'>;
 
@@ -38,7 +39,9 @@ interface JiraIssueJson {
     components?: { name?: string }[];
     labels?: string[];
     issuetype?: { name?: string };
-    status?: { name?: string };
+    status?: { name?: string; statusCategory?: { key?: string } };
+    resolutiondate?: string | null;
+    statuscategorychangedate?: string | null;
     updated?: string;
     created?: string;
     project?: { key?: string };
@@ -58,6 +61,12 @@ function toIssueDetail(json: JiraIssueJson): IssueDetail {
     typeName: f.issuetype?.name ?? null,
     created: f.created ?? null,
     updated: f.updated ?? null,
+    closure: closureOf({
+      labels: f.labels ?? [],
+      resolvedAt: f.resolutiondate ?? null,
+      statusCategory: f.status?.statusCategory?.key ?? null,
+      statusChangedAt: f.statuscategorychangedate ?? null,
+    }),
   };
 }
 
@@ -76,6 +85,7 @@ function issueToCandidate(json: JiraIssueJson): HistoryCandidate {
     date: d.updated,
     container: d.projectKey,
     graphId: json.id,
+    closure: d.closure ?? null,
   };
 }
 
@@ -166,6 +176,51 @@ export async function addCommentAsApp(issueKey: string, text: string): Promise<b
   }
 }
 
+export interface NamedKey {
+  key: string;
+  name: string;
+}
+
+/**
+ * Choices for the Settings pickers, each read as the viewing user, so a person is only ever offered
+ * projects and spaces they can already open. Null means the list could not be read; the screen then
+ * falls back to typing the key.
+ */
+export async function listProjectsAsUser(): Promise<NamedKey[] | null> {
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=100&orderBy=name`, { headers: JSON_HEADERS });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { values?: { key?: string; name?: string }[] };
+    return (json.values ?? []).filter((p) => p.key).map((p) => ({ key: p.key!, name: p.name ?? p.key! }));
+  } catch {
+    return null;
+  }
+}
+
+/** Issue type names available in one project (sub-task types are left out). */
+export async function projectIssueTypesAsUser(projectKey: string): Promise<string[] | null> {
+  try {
+    const res = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`, { headers: JSON_HEADERS });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { issueTypes?: { name?: string; subtask?: boolean }[] };
+    return [...new Set((json.issueTypes ?? []).filter((t) => !t.subtask && t.name).map((t) => t.name!))];
+  } catch {
+    return null;
+  }
+}
+
+export async function listSpacesAsUser(): Promise<NamedKey[] | null> {
+  try {
+    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=100&type=global&status=current`, { headers: JSON_HEADERS });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { results?: { key?: string; name?: string }[] };
+    return (json.results ?? []).filter((s) => s.key).map((s) => ({ key: s.key!, name: s.name ?? s.key! }));
+  } catch {
+    // Confluence may not be installed on the site.
+    return null;
+  }
+}
+
 /** Names of the components defined in a project, as the user. Null when unreadable or the project has none. */
 export async function projectComponentsAsUser(projectKey: string): Promise<string[] | null> {
   try {
@@ -176,6 +231,38 @@ export async function projectComponentsAsUser(projectKey: string): Promise<strin
     return names.length > 0 ? names : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Adds labels to an issue and moves it to a Done status, as the user. Used only by the explicit
+ * demo setup, for the synthetic past investigations it created. Returns true when Jira accepted both.
+ */
+export async function closeIssueAsUser(issueKey: string, labels: string[]): Promise<boolean> {
+  try {
+    const headers = { ...JSON_HEADERS, 'Content-Type': 'application/json' };
+    if (labels.length > 0) {
+      const labelled = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ update: { labels: labels.map((add) => ({ add })) } }),
+      });
+      if (!labelled.ok) return false;
+    }
+    // Workflows differ between projects, so the Done transition is looked up, never assumed.
+    const list = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, { headers: JSON_HEADERS });
+    if (!list.ok) return false;
+    const json = (await list.json()) as { transitions?: { id?: string; to?: { statusCategory?: { key?: string } } }[] };
+    const done = (json.transitions ?? []).find((t) => t.to?.statusCategory?.key === 'done');
+    if (!done?.id) return false;
+    const moved = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ transition: { id: done.id } }),
+    });
+    return moved.ok;
+  } catch {
+    return false;
   }
 }
 

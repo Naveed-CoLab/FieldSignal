@@ -1,3 +1,4 @@
+import type { Closure } from './closure';
 import { STARTER_DICTIONARY, type SymptomDictionary } from './dictionary';
 import { normalizeText, type AliasMap } from './normalize';
 import {
@@ -39,6 +40,8 @@ export interface HistoryCandidate {
   container: string | null;
   /** Numeric Jira issue id or Confluence page id, used to look the item up in Teamwork Graph. */
   graphId?: string;
+  /** When a Jira work item was closed, if that is recorded. Absent or null for open items and for pages. */
+  closure?: Closure | null;
 }
 
 /** True for content FieldSignal created as synthetic demonstration history (label or title prefix). */

@@ -1,4 +1,5 @@
 import { buildCql, buildJql } from '../domain/atlassianQueries';
+import { countAfter, recurrenceAfterClosure, type Closure, type ClosureRecurrence } from '../domain/closure';
 import { rankHistory, relatedSignals, type HistoryCandidate, type HistoryQuery, type HistoryResult, type RelatedSignal } from '../domain/history';
 import { recordId } from '../domain/grouping';
 import type { AliasMap } from '../domain/normalize';
@@ -31,6 +32,8 @@ export interface IssueDetail {
   typeName: string | null;
   created: string | null;
   updated: string | null;
+  /** When the issue was closed, if that is recorded. */
+  closure?: Closure | null;
 }
 
 export interface AtlassianPort {
@@ -60,6 +63,13 @@ export interface HistoryResponse {
   searchedSpaces: string[];
   /** True when the admin has not chosen a project and the issue's own project was used instead. */
   usedFallbackScope: boolean;
+  /**
+   * Earlier closed work on the same symptom concept that the dated items come after.
+   * Empty when no dates were supplied or nothing qualifies. See src/domain/closure.ts.
+   */
+  reportedAgain: ClosureRecurrence[];
+  /** What the dates were: a signal's complaint records, or the one issue being viewed. */
+  reportedAgainSubject: 'records' | 'issue';
 }
 
 /** Keep each request small: bounded queries, bounded results. */
@@ -110,6 +120,11 @@ export interface HistoryRequest {
   excludeIssueKeys: string[];
   /** Used when the admin has not configured a project. */
   fallbackProjectKey: string | null;
+  /**
+   * Dates to compare with the closure of earlier work: a signal's record dates, or the creation
+   * date of the issue being viewed. Omit to skip the comparison.
+   */
+  datedItems?: { dates: string[]; subject: 'records' | 'issue' };
 }
 
 /** Search configured Jira projects and Confluence spaces and rank what comes back. */
@@ -128,11 +143,15 @@ export async function findHistory(port: AtlassianPort, config: AppConfig, reques
 
   const notConfigured: SourceOutcome = { state: 'not_configured', results: [], hiddenLowEvidence: 0, queries: [] };
 
+  let reportedAgain: ClosureRecurrence[] = [];
   const searchJira = async (): Promise<SourceOutcome> => {
     if (projectKeys.length === 0 || jql.length === 0) return notConfigured;
     const { candidates, states } = await runQueries(jql, (q, max) => port.searchIssues(q, max));
     const excluded = new Set(request.excludeIssueKeys);
     const ranked = rankHistory(query, candidates.filter((c) => !excluded.has(c.id)));
+    // Only items that are shown can be named here, so the finding never points at a hidden result.
+    const shown = ranked.filter(hasMatchingEvidence).slice(0, MAX_RESULTS_SHOWN);
+    reportedAgain = recurrenceAfterClosure(shown, request.datedItems?.dates ?? []);
     return outcome(worst(states, candidates.length > 0), ranked, jql.slice(0, MAX_QUERIES_PER_SOURCE));
   };
 
@@ -152,7 +171,47 @@ export async function findHistory(port: AtlassianPort, config: AppConfig, reques
     searchedProjects: projectKeys,
     searchedSpaces: config.confluenceSpaceKeys,
     usedFallbackScope: !configuredProject && projectKeys.length > 0,
+    reportedAgain,
+    reportedAgainSubject: request.datedItems?.subject ?? 'records',
   };
+}
+
+/** At most this many of a signal's own investigations are read when checking for closure. */
+const MAX_OWN_INVESTIGATIONS = 5;
+
+/**
+ * Complaint records dated after one of the signal's OWN investigations was closed: the investigation
+ * a person created from, or linked to, this signal. Each issue is read as the viewing user; one
+ * they cannot open is skipped silently, exactly as if it were not linked.
+ */
+export async function ownInvestigationRecurrence(
+  port: Pick<AtlassianPort, 'getIssue'>,
+  issueKeys: string[],
+  recordDates: string[],
+  concepts: string[],
+): Promise<ClosureRecurrence[]> {
+  const fetched = await Promise.all([...new Set(issueKeys)].slice(0, MAX_OWN_INVESTIGATIONS).map((key) => port.getIssue(key)));
+  const out: ClosureRecurrence[] = [];
+  for (const f of fetched) {
+    const closure = f.state === 'ok' ? f.issue?.closure : null;
+    if (!f.issue || !closure) continue;
+    const counted = countAfter(closure.closedOn, recordDates);
+    if (counted.after === 0 || counted.firstAfter === null || counted.lastAfter === null) continue;
+    out.push({
+      id: f.issue.key,
+      title: f.issue.summary,
+      path: `/browse/${f.issue.key}`,
+      closedOn: closure.closedOn,
+      closedSource: closure.source,
+      relation: 'own_investigation',
+      sharedConcepts: concepts,
+      after: counted.after,
+      total: counted.total,
+      firstAfter: counted.firstAfter,
+      lastAfter: counted.lastAfter,
+    });
+  }
+  return out.sort((a, b) => b.after - a.after || b.closedOn.localeCompare(a.closedOn) || a.id.localeCompare(b.id));
 }
 
 /** Build the history query for a suggested signal from its member records. */
@@ -178,6 +237,11 @@ export interface IssueContext {
   history: HistoryResponse | null;
   /** True when no complaint records have been imported, so signals cannot be matched. */
   noRecords: boolean;
+  /**
+   * True on the quick first answer: related signals are complete, but Jira and Confluence have not
+   * been searched yet, so `history` is null because it is still to come, not because nothing exists.
+   */
+  historyPending?: boolean;
 }
 
 /**
@@ -190,6 +254,8 @@ export async function buildIssueContext(
   issueKey: string,
   groups: SuggestedGroup[],
   records: SourceRecord[],
+  /** signals_only skips the Jira and Confluence searches: the panel shows this first, then the full answer. */
+  mode: 'full' | 'signals_only' = 'full',
 ): Promise<IssueContext> {
   const fetched = await port.getIssue(issueKey);
   if (fetched.state !== 'ok' || !fetched.issue) {
@@ -213,6 +279,18 @@ export async function buildIssueContext(
   const byId = new Map(records.map((r) => [recordId(r), r]));
   const signals = relatedSignals(texts, structured, groups, byId, aliases);
 
+  if (mode === 'signals_only') {
+    return {
+      state: 'ok',
+      issueKey: issue.key,
+      missing: { component: structured.length === 0, componentFieldAvailable: issue.components !== null },
+      relatedSignals: signals,
+      history: null,
+      noRecords: records.length === 0,
+      historyPending: true,
+    };
+  }
+
   const anchor = issue.created ?? issue.updated ?? new Date(0).toISOString();
   const history = await findHistory(port, config, {
     query: {
@@ -226,6 +304,8 @@ export async function buildIssueContext(
     },
     excludeIssueKeys: [issue.key],
     fallbackProjectKey: issue.projectKey,
+    // Was this issue raised after earlier work on the same symptom was closed?
+    datedItems: issue.created ? { dates: [issue.created], subject: 'issue' } : undefined,
   });
 
   return {
