@@ -10,7 +10,16 @@ import { recordKey } from './csv';
  * Entry default is suggest-and-confirm: this module only proposes groups.
  */
 
-export const ENGINE_VERSION = 'engine-0.1.0';
+export const ENGINE_VERSION = 'engine-0.2.0';
+
+/**
+ * Added to a pair's composite score when both records carry the same part number (engine-0.2.0).
+ * Small on purpose: a shared part supports a match but cannot make one on its own, and it is never
+ * added when one text sets the symptom aside. Records without part numbers score exactly as before.
+ */
+export const PART_NUMBER_BONUS = 0.1;
+
+const partKey = (p: string | null | undefined) => (p ?? '').trim().toUpperCase().replace(/\s+/g, '');
 
 export interface GroupingConfig {
   /** Composite score at or above which a pair is a candidate link. */
@@ -124,7 +133,11 @@ export function suggestGroups(records: SourceRecord[], config: GroupingConfig = 
         const b = sorted[j]!;
         const gapDays = Math.abs(Date.parse(a.observedAt) - Date.parse(b.observedAt)) / DAY_MS;
         if (gapDays > config.windowDays) continue;
-        const f = pairFeatures(corpus, recordId(a), recordId(b));
+        let f = pairFeatures(corpus, recordId(a), recordId(b));
+        const part = partKey(a.partNumber);
+        if (part !== '' && part === partKey(b.partNumber) && f.contextCompatibility > 0) {
+          f = { ...f, samePartNumber: true, composite: Math.min(1, Math.round((f.composite + PART_NUMBER_BONUS) * 1000) / 1000) };
+        }
         allPairs.push(f);
         if (f.composite >= config.threshold) uf.union(f.a, f.b);
       }
@@ -178,7 +191,7 @@ export function suggestGroups(records: SourceRecord[], config: GroupingConfig = 
         weakestPair,
         lowCohesion,
         triage: tri,
-        explanation: explain(component, ids.length, concepts, strongestPair, weakestPair, lowCohesion, versions),
+        explanation: explain(component, ids.length, concepts, strongestPair, weakestPair, lowCohesion, versions, pairs.filter((p) => p.samePartNumber).length, pairs.length),
         versions,
       });
     }
@@ -200,11 +213,17 @@ function explain(
   weakest: number,
   lowCohesion: boolean,
   v: EngineVersions,
+  samePartPairs = 0,
+  pairCount = 0,
 ): string {
   const basis =
     concepts.length > 0
       ? `share the curated symptom concept "${concepts.map(readableConcept).join('", "')}"`
       : 'have similar wording (no curated symptom concept applied; lexical evidence only)';
+  const parts =
+    samePartPairs > 0
+      ? ` ${samePartPairs} of ${pairCount} pairs share a part number, which adds ${PART_NUMBER_BONUS} to their score.`
+      : '';
   const cohesion = lowCohesion
     ? ' Some members are linked only through other members; review before confirming.'
     : '';
@@ -214,7 +233,7 @@ function explain(
       : `uncalibrated starting threshold ${v.threshold}`;
   return (
     `Suggested because ${size} records on component "${component}" ${basis}. ` +
-    `Pair scores range from ${weakest} to ${strongest} (${calibration}).${cohesion} ` +
+    `Pair scores range from ${weakest} to ${strongest} (${calibration}).${parts}${cohesion} ` +
     'Similar wording is not proof of the same failure or root cause.'
   );
 }

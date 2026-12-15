@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "FieldSignal - Automotive Quality Investigation Intelligence for Jira (Forge app)",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",

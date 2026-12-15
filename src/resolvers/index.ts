@@ -104,6 +104,8 @@ resolver.define('clearData', async () => {
 
 resolver.define('listSignals', async () => service().listSignals());
 
+resolver.define('getOverview', async () => service().overview());
+
 resolver.define('getSignal', async (req) => {
   const { id } = (req.payload ?? {}) as { id?: unknown };
   return typeof id === 'string' ? service().getSignal(id) : null;

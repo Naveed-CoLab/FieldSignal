@@ -124,6 +124,40 @@ export interface SignalDetail {
   trendLabel: string;
 }
 
+/**
+ * The Overview tab: where the complaint records sit and how they move, at a glance.
+ * Counts are record volume, never a failure rate.
+ */
+export interface OverviewData {
+  recordCount: number;
+  syntheticOnly: boolean;
+  syntheticCount: number;
+  /** Records that are not in any suggested signal. */
+  ungroupedCount: number;
+  /** Records that cannot be grouped because the component is missing. */
+  missingComponentCount: number;
+  firstObservedAt: string | null;
+  lastObservedAt: string | null;
+  signalCount: number;
+  /** Signals at P1 or P2 review priority. */
+  reviewSoonCount: number;
+  /** Signals with a Jira investigation created or linked. */
+  investigatingCount: number;
+  /** Signals whose last check found records dated after closed earlier work. */
+  reportedAgainCount: number;
+  /** Records per component, most first (a Pareto). Component names are canonical. */
+  components: { component: string; records: number; inSignals: number }[];
+  /** Records in signals per shared symptom, most first. */
+  symptoms: { symptom: string; records: number; signals: number }[];
+  /** Records per week, all components. */
+  weekly: WeekBucket[];
+  trendLabel: string;
+  /** The largest signals. */
+  topSignals: { id: string; component: string; concepts: string[]; records: number; priority: string; state: ReviewState; reportedAgain: boolean }[];
+}
+
+const OVERVIEW_TOP = 8;
+
 const KEY = {
   config: 'config',
   records: 'records',
@@ -336,6 +370,85 @@ export class FieldSignalService {
     decisions[id] = { state, reason: reason.trim().slice(0, 500), actorAccountId, decidedAt: this.now().toISOString() };
     await this.kv.set(KEY.decisions, decisions);
     return { ok: true };
+  }
+
+  // ---- overview ------------------------------------------------------------------
+
+  async overview(): Promise<OverviewData> {
+    const [groups, decisions, all, links, flags, config] = await Promise.all([
+      this.signals.readAll(),
+      this.decisions(),
+      this.records.readAll(),
+      this.investigationLinks(),
+      this.reportedAgainFlags(),
+      this.getConfig(),
+    ]);
+    // Component names in records are as supplied; signals use the canonical name. Map aliases to it.
+    const canonical = new Map<string, string>();
+    for (const [name, aliases] of Object.entries(config.aliases)) {
+      canonical.set(name.trim().toLowerCase(), name);
+      for (const a of aliases) canonical.set(a.trim().toLowerCase(), name);
+    }
+    const nameOf = (raw: string) => canonical.get(raw.trim().toLowerCase()) ?? raw.trim();
+
+    const grouped = new Set(groups.flatMap((g) => g.memberIds));
+    const byComponent = new Map<string, { records: number; inSignals: number }>();
+    for (const r of all) {
+      if (!r.componentName) continue;
+      const c = nameOf(r.componentName);
+      const row = byComponent.get(c) ?? { records: 0, inSignals: 0 };
+      row.records++;
+      if (grouped.has(recordId(r))) row.inSignals++;
+      byComponent.set(c, row);
+    }
+    const bySymptom = new Map<string, { records: number; signals: number }>();
+    for (const g of groups) {
+      for (const concept of g.concepts.length > 0 ? g.concepts : ['__wording_only__']) {
+        const row = bySymptom.get(concept) ?? { records: 0, signals: 0 };
+        row.records += g.memberIds.length;
+        row.signals++;
+        bySymptom.set(concept, row);
+      }
+    }
+    const dates = all.map((r) => r.observedAt).filter((d) => !Number.isNaN(Date.parse(d))).sort();
+    const stateOf = (id: string): ReviewState => decisions[id]?.state ?? 'candidate';
+    const flagged = (id: string) => Math.max(flags[id]?.earlier ?? 0, flags[id]?.own ?? 0) > 0;
+
+    return {
+      recordCount: all.length,
+      syntheticOnly: all.length > 0 && all.every((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)),
+      syntheticCount: all.filter((r) => SYNTHETIC_SOURCES.has(r.sourceSystem)).length,
+      ungroupedCount: all.filter((r) => !grouped.has(recordId(r))).length,
+      missingComponentCount: all.filter((r) => r.ungroupedReason === 'missing_component').length,
+      firstObservedAt: dates[0] ?? null,
+      lastObservedAt: dates[dates.length - 1] ?? null,
+      signalCount: groups.length,
+      reviewSoonCount: groups.filter((g) => g.triage.priority === 'P1' || g.triage.priority === 'P2').length,
+      investigatingCount: groups.filter((g) => links.some((l) => linkApplies(l, g))).length,
+      reportedAgainCount: groups.filter((g) => flagged(g.id)).length,
+      components: [...byComponent.entries()]
+        .map(([component, v]) => ({ component, ...v }))
+        .sort((a, b) => b.records - a.records || a.component.localeCompare(b.component))
+        .slice(0, OVERVIEW_TOP),
+      symptoms: [...bySymptom.entries()]
+        .map(([symptom, v]) => ({ symptom, ...v }))
+        .sort((a, b) => b.records - a.records || a.symptom.localeCompare(b.symptom))
+        .slice(0, OVERVIEW_TOP),
+      weekly: weeklyCounts(dates),
+      trendLabel: TREND_LABEL,
+      topSignals: [...groups]
+        .sort((a, b) => b.memberIds.length - a.memberIds.length || a.id.localeCompare(b.id))
+        .slice(0, 5)
+        .map((g) => ({
+          id: g.id,
+          component: g.component,
+          concepts: g.concepts,
+          records: g.memberIds.length,
+          priority: g.triage.priority,
+          state: stateOf(g.id),
+          reportedAgain: flagged(g.id),
+        })),
+    };
   }
 
   // ---- reported again after closure ---------------------------------------------

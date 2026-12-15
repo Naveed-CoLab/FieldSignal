@@ -17,3 +17,6 @@ INSTALL_LINK.txt
 
 # Demo video working files (recordings, voice model, renders)
 video/
+
+# Forge template guidance for AI assistants; kept locally, not part of the app
+AGENTS.md

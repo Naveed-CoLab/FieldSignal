@@ -130,7 +130,7 @@ export interface HistoryRequest {
 /** Search configured Jira projects and Confluence spaces and rank what comes back. */
 export async function findHistory(port: AtlassianPort, config: AppConfig, request: HistoryRequest): Promise<HistoryResponse> {
   const { query } = request;
-  const variants = buildQueryVariants(query.texts, query.component, query.aliases);
+  const variants = { ...buildQueryVariants(query.texts, query.component, query.aliases), partNumbers: query.partNumbers ?? [] };
 
   const configuredProject = config.projectKey !== '';
   const projectKeys = configuredProject ? [config.projectKey] : request.fallbackProjectKey ? [request.fallbackProjectKey] : [];
@@ -217,11 +217,13 @@ export async function ownInvestigationRecurrence(
 /** Build the history query for a suggested signal from its member records. */
 export function queryForSignal(group: SuggestedGroup, members: SourceRecord[], aliases: AliasMap, config: AppConfig): HistoryQuery {
   const productTerms = [...new Set(members.flatMap((r) => [r.modelCode, r.productFamily]).filter((v): v is string => !!v))];
+  const partNumbers = [...new Set(members.map((r) => (r.partNumber ?? '').trim()).filter((p) => p !== ''))].slice(0, 5);
   return {
     texts: members.map((r) => r.complaintTextOriginal),
     component: group.component,
     aliases,
     productTerms,
+    partNumbers,
     windowStart: group.firstObservedAt,
     windowEnd: group.lastObservedAt,
     relevantIssueTypes: config.investigationIssueTypes,

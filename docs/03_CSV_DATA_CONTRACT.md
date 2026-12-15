@@ -13,6 +13,7 @@ UTF-8 CSV with header row, comma delimiter and quoted fields supported. Enforce 
 | component_name | string | Required for automatic grouping; missing value accepted but left ungrouped |
 | product_family | string | Optional; prefer customer-approved anonymised/internal value |
 | model_code | string | Optional; use anonymised/internal code in demo |
+| part_number | string | Optional, at most 60 characters. Two records with the same part number get +0.1 on their pair score (engine-0.2.0); earlier work that mentions it ranks higher and says why |
 | model_year | integer | Optional; validate plausible range without assuming meaning |
 | source_category | string | Optional; preserved as supplied |
 | source_status | string | Optional; preserved as supplied |

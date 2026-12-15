@@ -94,7 +94,7 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
         key: 'mapped',
         content: <Text>{r.concepts.map((c) => `"${c.matchedPhrase}"`).join(', ') || 'No dictionary phrase'}</Text>,
       },
-      { key: 'model', content: <Text>{[r.productFamily, r.modelCode].filter(Boolean).join(' / ') || 'Not supplied'}</Text> },
+      { key: 'model', content: <Text>{[r.productFamily, r.modelCode, r.partNumber ? `part ${r.partNumber}` : null].filter(Boolean).join(' / ') || 'Not supplied'}</Text> },
     ],
   }));
 
@@ -102,7 +102,7 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
     key: `${p.a}|${p.b}`,
     cells: [
       { key: 'pair', content: <Text>{`${shortRecordId(p.a)} and ${shortRecordId(p.b)}`}</Text> },
-      { key: 'score', content: <Text weight="medium">{p.composite.toFixed(2)}</Text> },
+      { key: 'score', content: <Text weight="medium">{p.samePartNumber ? `${p.composite.toFixed(2)} (incl. +0.10 same part number)` : p.composite.toFixed(2)}</Text> },
       { key: 'concept', content: <Text>{p.lexicalFallback ? 'none (wording only)' : p.conceptMatch.toFixed(2)}</Text> },
       { key: 'word', content: <Text>{p.wordSimilarity.toFixed(2)}</Text> },
       { key: 'char', content: <Text>{p.charSimilarity.toFixed(2)}</Text> },

@@ -26,6 +26,8 @@ export interface QueryVariants {
   conceptPhrases: string[];
   discriminativeTerms: string[];
   concepts: string[];
+  /** Part numbers supplied on the records; searched as exact phrases, first. */
+  partNumbers?: string[];
 }
 
 const MAX_TERMS = 10;
@@ -56,7 +58,7 @@ export function buildQueryVariants(
     .map(([term]) => term);
 
   const componentTerms = component === null ? [] : [component, ...(aliases[component] ?? [])];
-  return { component: [...new Set(componentTerms)], conceptPhrases, discriminativeTerms, concepts };
+  return { component: [...new Set(componentTerms)], conceptPhrases, discriminativeTerms, concepts, partNumbers: [] };
 }
 
 /** Escape a phrase for use inside a quoted JQL/CQL text search. */

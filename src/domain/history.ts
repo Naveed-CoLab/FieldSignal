@@ -56,6 +56,8 @@ export interface HistoryQuery {
   aliases: AliasMap;
   /** Product identifiers supplied on the records (family, model code). Empty when none. */
   productTerms: string[];
+  /** Part numbers supplied on the records. Empty or absent when none. */
+  partNumbers?: string[];
   windowStart: string;
   windowEnd: string;
   /** Jira issue types the admin mapped as investigation types. Empty means "not configured". */
@@ -165,6 +167,7 @@ export function rankHistory(
 
     const text = ` ${normalizeText(candidate.text)} `;
     const productHit = productTerms.find((t) => text.includes(` ${t} `)) ?? null;
+    const partHit = (query.partNumbers ?? []).find((p) => normalizeText(p).length >= 3 && text.includes(` ${normalizeText(p)} `)) ?? null;
 
     let documentType: number | null = null;
     if (candidate.source === 'jira') {
@@ -191,7 +194,7 @@ export function rankHistory(
       text: hasText ? Math.round(textRelevance * 1000) / 1000 : null,
       component: evidence ? componentMatch(evidence.tier, evidence.relation) : null,
       // Only a weak text mention is possible until a product field is configured.
-      product: productHit ? productMatch('description', 'exact') : null,
+      product: productHit || partHit ? productMatch('description', 'exact') : null,
       date: dateContext(candidate.date, query.windowStart, query.windowEnd),
       documentType,
     };
@@ -206,6 +209,7 @@ export function rankHistory(
       if (evidence.relation === 'mismatch') reasons.push(`Different component in the components field (${evidence.matchedValue}).`);
       else reasons.push(`Component ${evidence.relation === 'alias' ? 'alias ' : ''}"${evidence.matchedValue}" ${where}.`);
     }
+    if (partHit) reasons.push(`Part number "${partHit}" mentioned in text.`);
     if (productHit) reasons.push(`Product "${productHit}" mentioned in text.`);
     if (features.date === 1) reasons.push('Updated within the signal window.');
     else if (features.date === 0.5) reasons.push('Updated within a year of the signal window.');
@@ -216,7 +220,7 @@ export function rankHistory(
     // it may raise a result but must never rank it below having no evidence at all.
     const weakPositive: ('component' | 'product')[] = [];
     if (evidence && evidence.relation !== 'mismatch' && evidence.tier !== 'structured_field' && evidence.tier !== 'label') weakPositive.push('component');
-    if (productHit) weakPositive.push('product');
+    if (productHit || partHit) weakPositive.push('product');
 
     return { candidate, features, weakPositive, sharedConcepts: pair.sharedConcepts, evidence, docType, reasons };
   });

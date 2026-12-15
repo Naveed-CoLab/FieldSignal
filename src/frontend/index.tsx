@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import ForgeReconciler, { Box, Stack, Tab, TabList, TabPanel, Tabs, Text, useProductContext } from '@forge/react';
 import { ImportTab } from './ImportTab';
+import { OverviewTab } from './OverviewTab';
 import { SettingsTab } from './SettingsTab';
 import { SignalsTab } from './SignalsTab';
 
 /**
  * FieldSignal project page (Jira project tab).
- * Three tabs only, per docs/06_UX_AND_USER_JOURNEYS.md: Quality Signals, Data Import, Settings.
+ * Tabs: Overview, Quality Signals, Data Import, Settings (docs/06_UX_AND_USER_JOURNEYS.md; Overview added 15 December 2026).
  * Built with Forge UI Kit, which renders Atlassian Design System components natively.
  */
 const App = () => {
@@ -25,6 +26,7 @@ const App = () => {
         <Tabs id="fieldsignal-tabs">
           <TabList>
             <Tab>Quality Signals</Tab>
+            <Tab>Overview</Tab>
             <Tab>Data Import</Tab>
             <Tab>Settings</Tab>
           </TabList>
@@ -33,6 +35,18 @@ const App = () => {
               <SignalsTab
                 refreshKey={dataVersion}
                 siteUrl={context?.siteUrl ?? ''}
+                projectKey={projectKey ?? null}
+                onDemoSetup={() => {
+                  setDataVersion((v) => v + 1);
+                  setConfigVersion((v) => v + 1);
+                }}
+              />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlockStart="space.200">
+              <OverviewTab
+                refreshKey={dataVersion}
                 projectKey={projectKey ?? null}
                 onDemoSetup={() => {
                   setDataVersion((v) => v + 1);

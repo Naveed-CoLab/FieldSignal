@@ -4,7 +4,7 @@
  */
 export const DEMO_HISTORY = {
   "_about": "Synthetic prior engineering history for the FieldSignal demo workspace. Every item is invented. Loaded only by the explicit 'Load demo workspace' action and removed by 'Remove demo data'. See docs/10_DEMO_DATA_POLICY.md.",
-  "version": "demo-history-0.2.0",
+  "version": "demo-history-0.3.0",
   "titlePrefix": "SYNTHETIC DEMO — NOT REAL CUSTOMER HISTORY",
   "label": "fieldsignal-demo",
   "banner": "Synthetic demonstration content. Not a real investigation by any manufacturer or supplier.",
@@ -24,7 +24,7 @@ export const DEMO_HISTORY = {
       ],
       "status": "Done",
       "closedOn": "2026-08-20",
-      "description": "Field returns show intermittent loss of electric power steering assist during low-speed manoeuvres (parking, full lock). Assist recovers without intervention; no DTC stored in most cases. Bench analysis of returned units reproduced short torque-sensor signal dropouts under vibration. Containment and corrective action are documented in the linked 8D page. Associated with connector lot range under review; association only, not a confirmed cause for other platforms."
+      "description": "Field returns show intermittent loss of electric power steering assist during low-speed manoeuvres (parking, full lock). Assist recovers without intervention; no DTC stored in most cases. Affected part: torque sensor EPS-TS-0411. Bench analysis of returned units reproduced short torque-sensor signal dropouts under vibration. Containment and corrective action are documented in the linked 8D page. Associated with connector lot range under review; association only, not a confirmed cause for other platforms."
     },
     {
       "ref": "hist-eps-heavy",

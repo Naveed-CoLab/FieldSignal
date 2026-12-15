@@ -41,7 +41,7 @@ function termGroups(variants: QueryVariants): string[][] {
   // Order matters for recall: curated phrases first, then component names, then single terms.
   // Component names are searched as text, NOT with `component in (...)`: JQL rejects the whole
   // query when a component value does not exist in the project.
-  const phrases = [...variants.conceptPhrases, ...variants.component];
+  const phrases = [...(variants.partNumbers ?? []), ...variants.conceptPhrases, ...variants.component];
   const groups = [...chunk(phrases, MAX_CLAUSES_PER_QUERY), ...chunk(variants.discriminativeTerms, MAX_CLAUSES_PER_QUERY)];
   return groups.filter((g) => g.length > 0);
 }

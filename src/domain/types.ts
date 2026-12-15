@@ -17,6 +17,8 @@ export interface SourceRecord {
   componentName: string | null;
   productFamily: string | null;
   modelCode: string | null;
+  /** Optional part number, as supplied. Pairs that share one get a small, explained boost. */
+  partNumber?: string | null;
   modelYear: number | null;
   sourceCategory: string | null;
   sourceStatus: string | null;
@@ -65,6 +67,8 @@ export interface PairFeatures {
   sharedConcepts: string[];
   /** True when no curated concept applied to either record. */
   lexicalFallback: boolean;
+  /** True when both records carry the same part number; the composite includes PART_NUMBER_BONUS. */
+  samePartNumber?: boolean;
 }
 
 export type TriagePriority = 'P1' | 'P2' | 'P3' | 'INSUFFICIENT_EVIDENCE';

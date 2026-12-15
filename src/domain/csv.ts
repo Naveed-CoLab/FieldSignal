@@ -16,12 +16,14 @@ export const OPTIONAL_HEADERS = [
   'component_name',
   'product_family',
   'model_code',
+  'part_number',
   'model_year',
   'source_category',
   'source_status',
 ] as const;
 
 const KNOWN_HEADERS = new Set<string>([...REQUIRED_HEADERS, ...OPTIONAL_HEADERS]);
+const PART_NUMBER_MAX = 60;
 
 export interface ImportLimits {
   maxRows: number;
@@ -213,6 +215,11 @@ export function importCsv(
       }
     }
 
+    const partNumber = emptyToNull(get('part_number'));
+    if (partNumber !== null && partNumber.length > PART_NUMBER_MAX) {
+      fail('part_number', `Part number has ${partNumber.length} characters; the maximum is ${PART_NUMBER_MAX}.`, 'Use the part number only, without a description.');
+    }
+
     if (errors.length > 0) {
       report.rejected.push(...errors);
       return;
@@ -235,6 +242,7 @@ export function importCsv(
       componentName,
       productFamily: emptyToNull(get('product_family')),
       modelCode: emptyToNull(get('model_code')),
+      partNumber: partNumber,
       modelYear,
       sourceCategory: emptyToNull(get('source_category')),
       sourceStatus: emptyToNull(get('source_status')),

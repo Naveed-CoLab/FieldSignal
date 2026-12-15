@@ -36,3 +36,7 @@
 - The wording was written by the same people who wrote the symptom dictionary, so grouping results on these files are a regression test, not evidence of accuracy on real complaints. For a measurement on text nobody here wrote, see `datasets/benchmark/PUBLIC_COMPLAINTS_EVAL.md`.
 - There is no population or denominator data, so no failure rate can be computed from this file.
 - Fictional identifiers only: `Platform-A/B/C`, `MODEL-X/Y/K/E`.
+
+## Part numbers (15 December 2026)
+
+`complaints.csv` has an optional `part_number` column. Five of the nine steering-assist records carry the invented part number `EPS-TS-0411`, and the synthetic past investigation on that symptom (`history.json`, demo-history-0.3.0) mentions it. The other records leave it empty, as real files often do. The steering group is unchanged: the same nine records.

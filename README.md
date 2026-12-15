@@ -1,38 +1,76 @@
 # FieldSignal
 
-Automotive Quality Investigation Intelligence for Jira — an Atlassian Forge app for Codegeist 2026 (Apps for Specialized Industries).
+**Your customers have already told you about your next quality problem.**
 
-The specification is in [`docs/`](docs/00_README.md) (V2.3). This repository implements it.
+FieldSignal finds that problem in scattered complaint records, shows whether your team has investigated it before (and whether it came back after that investigation was closed), and tells you who worked on it. It is a Forge app for automotive quality teams, inside Jira and Confluence.
 
-## Status (14 December 2026)
+Codegeist 2026 · Apps for Specialized Industries · Bonus: Teamwork Graph
 
-"Checked live" means exercised in the real app on the Codegeist development site `one-atlas-isio.atlassian.net` (project AUTO), in the development environment. The production row below says what was checked in production.
+![Suggested signals from 59 synthetic complaint records](docs/images/signals.jpg)
 
-| Part | State |
+## Why we built it
+
+- Problem solving is the most common major finding in IATF 16949 automotive quality audits: clause 10.2.3 accounts for 12.16% of all major nonconformities, more than twice the next clause ([IATF, 12 months to October 2026](https://www.iatfglobaloversight.org/wp/wp-content/uploads/2026/11/2026-10_TopTenMajorNC-12MonthMD-EN.pdf)).
+- The IATF's own reason for tightening that clause: corrective actions are often observed to miss "prevention of recurrence" ([IATF 16949 Sanctioned Interpretations](https://www.iatfglobaloversight.org/wp/wp-content/uploads/2025/11/IATF-16949-SIs-Nov-2025.pdf)).
+- The evidence usually exists, but it is scattered: complaints in a spreadsheet, earlier investigations in Jira, 8D reports and FMEAs in Confluence, and the people who solved it last time in nobody's list.
+
+FieldSignal works one step before the 8D: it turns raw dealer and field complaints into a candidate signal, then connects that signal to what the organisation already knows.
+
+## What it does
+
+| | |
 |---|---|
-| Domain engine (`src/domain`) | Built and tested. Symptom dictionary `dict-0.2.1` with 34 concepts (6 before 14 December); context must sit within ten words of the symptom phrase; "might happen" wording is skipped |
-| Recall retrospective (`datasets/benchmark/RECALL_RETROSPECTIVE.md`) | For 72 recalls of the same ten vehicles: was a complaint group on the same symptom there before the recall? Mostly no (one of 72 reached a third report, 302 days before). FieldSignal is not described as a recall predictor |
-| "Reported again after closure" (`src/domain/closure.ts`) | Checked live on the development site (4.6.0): on the signal page (9 of 9 records dated after AUTO-1 was closed on 2026-08-20), as a tag on the signal list, and in the work item panel of AUTO-11. Dates only, with a fixed caveat; the agent actions return it as an observed fact |
-| Evaluation on public complaint text (`datasets/benchmark/PUBLIC_COMPLAINTS_EVAL.md`) | On 1,128 held-out NHTSA complaints from four vehicles: a symptom found in 43%, 90% of matches in an expected category, 49 of 50 sampled matches right (one reviewer, the AI assistant). Numbers only; no complaint text in the repository |
-| Demo data (`datasets/demo`) | Two synthetic files: `complaints.csv` (steering, brakes, battery module) and `complaints-b.csv` (climate, infotainment, doors, charging, windows, one wording-only group) |
-| One-click demo workspace (`src/frontend/DemoSetup.tsx`) | Checked live on the development site (4.3.0; 4.4.0 only renames one symptom label and was not rechecked): loads both files, creates the synthetic issues and pages, creates nothing twice. Checked in production 2.2.0 on `fieldsignal.atlassian.net`: 30 records imported, 4 synthetic issues created, the 3 existing pages recognised, 11 signals from 59 records |
-| Application service and storage (`src/app`, `src/storage`) | Built and tested (Forge Key-Value Store, chunked) |
-| CSV import, signals, evidence view, review, settings | Checked live, including a real file upload and bad files. Settings uses pickers for project, work types and spaces (4.6.0); the evidence page opens with a summary row and keeps pair scores one click away |
-| History search in Jira and Confluence (`src/app/historySearch.ts`) | Checked live. Runs as the viewing user; results with no matching evidence are hidden and counted |
-| Issue panel (`src/frontend/issuePanel.tsx`) | Checked live: related signal, link button, prior investigations, background-check note, "reported again" note. Loads in two steps (signals first, then the searches); the app's own server work is about 1.7 s, the rest is Jira starting the panel |
-| Create or link a Jira investigation from a signal (`src/app/investigations.ts`) | Checked live: preview, cancel, create (AUTO-6), link, unlink, unknown-key error |
-| Recurrence check on new work items (`src/app/recurrence.ts`, `src/triggers`) | Checked live: fired about four seconds after creation; one comment on a matching issue, none on an unrelated one, none while switched off |
-| Rovo agent (`src/rovo`, `src/app/agentActions.ts`) | All seven actions checked live in Rovo chat, including `who-has-context`. All read-only; `prepare-investigation` returns a draft and writes nothing |
-| Teamwork Graph "Who has context?" (`src/app/orgContext.ts`) | Checked live in the signal view and through the Rovo agent: person, recorded connections and teams returned from the graph as the viewing user. Not checked in the issue panel (same component) or with a second user |
-| MCP server (`rovo:mcp`, seven read-only tools) | Deployed and registered: Atlassian Administration shows the app's tools, with external exposure off (the default). **Not yet called by an MCP client or a Rovo Studio agent** |
-| Synthetic Confluence demo pages (`src/app/demoPages.ts`) | Checked live in space ENGS: create (3 pages), second click creates none, remove (only those 3), re-create. The history search then lists the 8D and FMEA pages and hides the unrelated control plan |
-| Deployment | **Development** environment, version 4.6.0 (closure finding, faster panel, pickers, app icon), installed in Jira and Confluence on the development site. **Production** environment, version 2.3.0, deployed on 14 December 2026 from the same code as development 4.6.0 (commit e9b9ac1). Checked there after the deploy: app icon on the project tab, demo setup closing the synthetic past investigations (KAN-5 to KAN-7), "reported again after closure" on the steering signal (9 of 9 records after 2026-08-20), Settings pickers listing project KAN and space MFS. Sharing is on ("Sharing with anyone") and the installation link for Jira and Confluence is in `INSTALL_LINK.txt`, which is not committed |
-| Production install test (14 December 2026) | Installed from the link on the earlier trial site `fieldsignal.atlassian.net` (team-managed project KAN, space MFS) as version 2.0.0; 2.1.0 adds only the Settings refresh fix, which was checked there after the redeploy. Checked there on 2.0.0: link page, install for both products, project tab, Settings, synthetic dataset, synthetic Confluence pages, signal list and evidence, history search in Jira and Confluence, "Who has context?", issue panel. Confluence needed a second click on Install. **Not checked in production:** Rovo agent (no Rovo on that site), MCP, CSV upload, creating an investigation, recurrence comment. The link refuses a site that already has the development copy, so the two cannot share a site through the link |
-| Labelled pair benchmark and calibration run | Not started; the engine runs with an uncalibrated threshold, labelled as such |
+| **1. Spot the pattern.** Import a complaint CSV. FieldSignal groups records on the same component that describe the same symptom in different words, and shows the original text, the phrase that matched, every pair score and the triage rule. An optional part number column adds a small, explained boost when two complaints name the same part. An Overview tab shows records by component and symptom, and per week. | ![Evidence for one signal](docs/images/evidence.jpg) |
+| **2. Find the history, and whether it came back.** One click searches the chosen Jira project and approved Confluence spaces as the person looking. If an earlier investigation on the same symptom was closed and complaints are dated after that day, FieldSignal says so. It compares dates only and never says the earlier fix failed. | ![Reported again after closure](docs/images/reported-again.jpg) |
+| **3. Find the people.** The Teamwork Graph API returns who reported, worked on or commented on the earlier work items, who owns the related pages, and which teams they are in. | ![Who has context, from Teamwork Graph](docs/images/teamwork-graph.jpg) |
+| **4. Start the investigation.** A preview shows exactly what will be written; a second click creates the Jira work item as that person, with the evidence, the unknowns and a checklist. | |
+| **5. Catch the recurrence.** A trigger checks every new work item in the project. One optional comment says related history may exist and names nothing; the panel shows the details with the reader's own permissions. | ![Work item panel](docs/images/work-item-panel.jpg) |
+| **6. Ask the agent.** The Rovo agent *FieldSignal Quality Assistant* has seven read-only actions, also exposed as MCP tools. It keeps observed facts apart from retrieval matches and will not guess a root cause. | ![Rovo agent declining to guess a root cause](docs/images/rovo-agent.jpg) |
 
-Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:space:confluence`, `write:page:confluence`, `delete:page:confluence`.
+The **Overview** tab shows where the complaint records sit and how they move: records by component and by symptom, records per week, and the largest signals.
 
-189 automated tests pass. They cover the engine, the dictionary, both demo files, the services, the closure check, the agent actions, the Teamwork Graph queries and the demo loaders; the UI has no automated tests.
+![Overview tab](docs/images/overview.jpg)
+
+All screenshots use synthetic demo data, labelled as such in the app.
+
+## Try it
+
+The installation link and the demo video are on the Devpost submission page.
+
+1. Install for Jira and Confluence from the link.
+2. Open a project, then the **FieldSignal** tab. In **Settings**, choose one Confluence space and save.
+3. On **Quality Signals**, click **Set up demo workspace**. It loads two synthetic complaint files and creates synthetic past investigations and knowledge pages, all labelled and removable.
+4. Open the **Electric steering assist** signal, click **Find previous investigations**, then **Ask Teamwork Graph**.
+5. Create a work item titled *Power steering assist cuts out when turning at low speed*, then open the FieldSignal panel from its **Apps** button.
+
+The full testing steps, with notes on Rovo and Teamwork Graph permissions, are in [docs/15_DEVPOST_SUBMISSION.md](docs/15_DEVPOST_SUBMISSION.md).
+
+## How it is built
+
+| Forge module or API | Used for |
+|---|---|
+| `jira:projectPage` | Signals, overview, evidence, data import and settings (UI Kit) |
+| `jira:issuePanel` | Related signals, earlier work and the closure note on a work item |
+| `trigger` on `avi:jira:created:issue` | The recurrence check on new work items |
+| `rovo:agent` and seven `action` modules | The read-only quality assistant |
+| `rovo:mcp` | The same seven actions as MCP tools ([SKILL.md](skills/fieldsignal-quality-investigation/SKILL.md)) |
+| Teamwork Graph API | People, teams and page owners around earlier work |
+| Jira and Confluence REST, JQL and CQL | Search, create investigations, demo data |
+| Forge Key-Value Store | All app data |
+
+- **Runs on Atlassian.** No egress, no external service and no external model. Grouping and ranking are deterministic TypeScript.
+- **Permissions first.** Every call made for a person runs as that person (`api.asUser()`), so nobody sees anything they could not already open. The background trigger stores only whether something was found, never what.
+- **Tested.** 199 automated tests: the engine, the dictionary, the closure check, part numbers, the overview, the services, the agent actions and the graph queries.
+
+## Does it work on text we did not write?
+
+The demo data is synthetic, so a clean demo proves little. We measured the engine on public NHTSA consumer complaints, tuning on six vehicles and running once on four held out:
+
+- 1,128 held-out complaints; a symptom found in 43%;
+- 90% of matches in an NHTSA category where that symptom is expected;
+- 49 of 50 sampled matches right when read in context (one reviewer).
+
+More than half of real complaints still get no symptom. We also tested whether complaint groups appeared before 72 public recalls, and mostly they did not, so FieldSignal is not presented as a recall predictor. Method and numbers: [PUBLIC_COMPLAINTS_EVAL.md](datasets/benchmark/PUBLIC_COMPLAINTS_EVAL.md) and [RECALL_RETROSPECTIVE.md](datasets/benchmark/RECALL_RETROSPECTIVE.md). No complaint text is in this repository.
 
 ## What the domain engine does
 
@@ -52,6 +90,19 @@ All of it is plain TypeScript with no Forge imports, so it runs and is tested wi
 | `trend.ts` | Weekly record volume (not a failure rate) | `docs/06A` |
 | `closure.ts` | When earlier work was closed, and which records are dated after it | `docs/SOURCES_AND_DECISIONS.md` D65 to D67 |
 
+## Repository
+
+| Path | Contents |
+|---|---|
+| `src/domain` | The engine: pure TypeScript, no Forge imports |
+| `src/app` | Services: history search, investigations, recurrence check, agent actions, Teamwork Graph |
+| `src/atlassian`, `src/storage` | Jira, Confluence and Teamwork Graph calls; Key-Value Store |
+| `src/frontend` | UI Kit screens |
+| `tests` | Vitest suites |
+| `tools` | Evaluation scripts for public data |
+| `datasets` | Synthetic demo data and evaluation write-ups |
+| `docs` | Specification, [decisions and sources](docs/SOURCES_AND_DECISIONS.md), [build status](docs/STATUS.md) |
+
 ## Run the tests
 
 ```
@@ -60,27 +111,12 @@ npm test
 npm run typecheck
 ```
 
-## Tooling
-
-- Node.js: the Forge CLI supports 22.x or 24.x. It runs on 26 with a warning; switch to 24 if deploys misbehave.
-- Forge CLI: `npm install -g @forge/cli` (16.1.0 at the time of writing).
-- UI: Forge UI Kit (`@forge/react`), which renders Atlassian Design System components natively. It includes the file picker, dynamic table, tabs, lozenges, section messages and charts this app needs.
-
-## Next steps
-
-1. Call the MCP tools from a client (a custom agent in Rovo Studio, or an external client after a site admin enables the tools).
-2. Check the Rovo agent in production on a site that has Rovo (the production test site has none).
-3. Finish the Devpost draft: the personal fields, the bonus prize choice, screenshots and the video link (`docs/15_DEVPOST_SUBMISSION.md`).
-4. Record the demo video (`docs/14_DEMO_VIDEO_SCRIPT.md`) and submit.
-
-The FieldSignal panel appears on a work item after it is added from the Apps button; a Jira admin can choose "Show for all work items" in the panel menu.
-
-In company-managed Jira projects the FieldSignal tab is not shown by default: add it from the "+" at the end of the project's tab bar.
-
-Run every `forge` command from your own terminal. Deploys take a few minutes.
-
-Build order and rules: `docs/13_CLAUDE_BUILD_INSTRUCTIONS.md`.
+Deploying needs the Forge CLI (`npm install -g @forge/cli`) and Node.js 22 or 24.
 
 ## Honesty rules that apply to the code
 
-A candidate signal is not a confirmed defect or root cause. Similarity is not causality. Record volume is not a failure rate. A ranking score is not a probability. Missing values are unknown, never guessed. All demo data is synthetic.
+A candidate signal is not a confirmed defect or root cause. Similar wording is not the same cause. Record volume is not a failure rate. A ranking score is not a probability. Missing values are unknown, never guessed. All demo data is synthetic.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
