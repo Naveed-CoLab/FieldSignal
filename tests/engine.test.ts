@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { importCsv } from '../src/domain/csv';
 import { extractConcepts, STARTER_DICTIONARY, validateDictionary, type SymptomDictionary } from '../src/domain/dictionary';
 import { DEFAULT_GROUPING, groupId, suggestGroups, type GroupingConfig } from '../src/domain/grouping';
-import { canonicalComponent } from '../src/domain/normalize';
-import { buildCorpus, pairFeatures } from '../src/domain/similarity';
+import { canonicalComponent, charNgrams, wordNgrams } from '../src/domain/normalize';
+import { buildCorpus, cosine, pairFeatures, tfidfVectors } from '../src/domain/similarity';
+import { DEMO_COMPLAINTS_CSV } from '../src/demo/demoComplaints';
 import { triage } from '../src/domain/triage';
 import type { SourceRecord } from '../src/domain/types';
 
@@ -175,6 +176,29 @@ describe('pair scoring', () => {
 
   it('is deterministic', () => {
     expect(pairFeatures(buildCorpus(docs), 'e1', 'e2')).toEqual(pairFeatures(corpus, 'e1', 'e2'));
+  });
+});
+
+describe('fast pair scoring', () => {
+  // The engine scores pairs with sorted id arrays and norms computed once per record. This pins it to
+  // the plain definition (TF-IDF vectors as maps, cosine as written) on every pair of the demo records.
+  it('gives the same similarities as the reference cosine for every pair', () => {
+    const texts = importCsv(DEMO_COMPLAINTS_CSV).accepted.map((r) => r.complaintTextOriginal);
+    const docs = texts.map((text, i) => ({ id: `d${i}`, text }));
+    const corpus = buildCorpus(docs);
+    const word = tfidfVectors(texts.map(wordNgrams));
+    const char = tfidfVectors(texts.map(charNgrams));
+    const r3 = (x: number) => Math.round(x * 1000) / 1000;
+    let pairs = 0;
+    for (let i = 0; i < texts.length; i++) {
+      for (let j = i + 1; j < texts.length; j++) {
+        const f = pairFeatures(corpus, `d${i}`, `d${j}`);
+        expect(f.wordSimilarity).toBe(r3(cosine(word[i]!, word[j]!)));
+        expect(f.charSimilarity).toBe(r3(cosine(char[i]!, char[j]!)));
+        pairs++;
+      }
+    }
+    expect(pairs).toBeGreaterThan(400);
   });
 });
 

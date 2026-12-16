@@ -44,3 +44,14 @@ Asks whether complaints of the same symptom were already groupable before each r
    ```
 
 It prints one line per recall and a summary per set. The method is written at the top of the script; do not change it after looking at results.
+
+## engine-timing.ts
+
+Times the grouping engine on public NHTSA complaint text and prints numbers only. It builds the same records as `public-complaint-eval.ts` (same deterministic sample), groups them in one batch, and reports the median and fastest of several runs after a warm-up, for the sample and for every complaint in the folder.
+
+```
+npx esbuild tools/engine-timing.ts --bundle --platform=node --format=cjs --outfile=<folder>/timing.cjs
+node <folder>/timing.cjs <folder> --cap 300 --runs 7
+```
+
+Results on 16 December 2026 (Intel Core i5-8365U, 1.6 GHz, Node 26) are in `docs/SOURCES_AND_DECISIONS.md`, D80.

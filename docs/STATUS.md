@@ -30,7 +30,7 @@ What has been checked, where, and on which version. Moved here from the README o
 
 Scopes: `storage:app`, `read:jira-work`, `write:jira-work`, `search:confluence`, `read:graph:issue:jira`, `read:graph:issue-comment:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:space:confluence`, `write:page:confluence`, `delete:page:confluence`.
 
-189 automated tests pass. They cover the engine, the dictionary, both demo files, the services, the closure check, the agent actions, the Teamwork Graph queries and the demo loaders; the UI has no automated tests.
+209 automated tests pass (16 December 2026). They cover the engine, the dictionary, both demo files, the services, the closure check, part numbers, the overview, the 8D draft, the agent actions, the Teamwork Graph queries and the demo loaders: 97% of lines in `src/domain`, `src/app` and `src/storage` (`npm run coverage`). The UI and the Forge wrappers have no automated tests.
 
 ## Next steps
 
@@ -52,3 +52,10 @@ Build order and rules: `docs/13_CLAUDE_BUILD_INSTRUCTIONS.md`.
 - Overview tab (development 4.8.0 and 4.9.0): checked live on the development site. Summary figures (11 signals, 46 of 59 records grouped, 3 at P1 or P2, 1 with a Jira investigation, 1 reported again, 5 missing a component), records by component, records in signals by symptom, records per week, and the largest signals. The horizontal charts needed the category in `xAccessor` and the rows reversed to put the largest on top; both found on the live site and fixed in 4.9.0.
 - Part numbers (engine-0.2.0): covered by tests; not yet seen live, because the development site's demo records were imported before the column existed and are not imported twice. A fresh install, as judges get, loads them with the part numbers.
 - Production deployed as 2.4.0 (same code as development 4.9.0, commit a9f481b) with the team's go-ahead, and checked on `fieldsignal.atlassian.net`: the Overview tab shows 11 signals, 46 of 59 records grouped, 3 at P1 or P2, 1 reported again, 5 missing a component, and the charts with the largest component on top.
+
+## 16 December 2026
+
+- "Draft 8D report" (development 4.10.0 to 4.13.0): checked live on the development site; preview 2.7 s, page created in 3.4 s, rendered correctly in Confluence. Four wording and display problems found live and fixed (D82). Not yet in production.
+- Engine speed-up with identical output on 2,719, 3,909 and 4,641 public complaints (fingerprints compared before and after); 1,128 held-out complaints group in 1.4 s on a 2019 laptop processor (D80).
+- Coverage measured: 97.4% of lines in the engine and app logic (D81).
+- Demo video rebuilt with two 8D beats (2:25). The public YouTube video is still the 2:09 version until the new file is uploaded.

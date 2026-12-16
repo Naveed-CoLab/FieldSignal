@@ -120,6 +120,8 @@ export interface HistoryRequest {
   excludeIssueKeys: string[];
   /** Used when the admin has not configured a project. */
   fallbackProjectKey: string | null;
+  /** Confluence page ids to leave out: the signal's own 8D draft is not earlier knowledge. */
+  excludePageIds?: string[];
   /**
    * Dates to compare with the closure of earlier work: a signal's record dates, or the creation
    * date of the issue being viewed. Omit to skip the comparison.
@@ -158,7 +160,8 @@ export async function findHistory(port: AtlassianPort, config: AppConfig, reques
   const searchConfluence = async (): Promise<SourceOutcome> => {
     if (cql.length === 0) return notConfigured;
     const { candidates, states } = await runQueries(cql, (q, max) => port.searchPages(q, max));
-    const ranked = rankHistory({ ...query, relevantIssueTypes: [] }, candidates);
+    const excludedPages = new Set(request.excludePageIds ?? []);
+    const ranked = rankHistory({ ...query, relevantIssueTypes: [] }, candidates.filter((c) => !excludedPages.has(c.id) && !excludedPages.has(c.graphId ?? '')));
     return outcome(worst(states, candidates.length > 0), ranked, cql.slice(0, MAX_QUERIES_PER_SOURCE));
   };
 

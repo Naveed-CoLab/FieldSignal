@@ -51,9 +51,19 @@ FieldSignal is a Forge app for Jira and Confluence.
 2. **Answers "have we seen this before?"** For a signal or a Jira work item, it searches the chosen Jira project and the approved Confluence spaces as the person looking, ranks what it finds and says why each result may be relevant. Results with nothing in common are hidden and counted.
 3. **Flags a problem that came back after it was closed.** This is the IATF point above, turned into a check. If an earlier work item on the same symptom was closed, and complaints in the signal are dated after that day, the signal says so. In the demo, it shows that the earlier steering investigation was closed on 20 August and that all nine complaints in the signal are dated after that day. The same note appears on a new work item raised after the closure, as a tag in the signal list, and in the agent's answers. It compares dates and nothing else. It does not say why the reports continued, and it never says the earlier fix failed; that judgement stays with the engineer.
 4. **Answers "who has context?" with Teamwork Graph.** For the related earlier work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, and which teams those people are in.
-5. **Turns a signal into an investigation.** One click shows exactly what will be written. A second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead.
+5. **Turns a signal into an investigation and an 8D draft.** One click shows exactly what will be written. A second click creates the Jira work item, as that person, with the evidence, the unknowns and a checklist. An existing work item can be linked instead. **Draft 8D report** writes one Confluence page that starts the 8D: D0 and D2 filled from the records, the earlier work and its closure days for D4, the "reported again after closure" finding for D7, and the people Teamwork Graph connects to that work as candidates for D1. Containment, root cause and actions stay marked *To do*, and people are named without being mentioned, so nobody is notified.
 6. **Watches new work items.** When a work item is created in the project, FieldSignal checks it against the signals and the history. If an admin has switched the option on, it leaves one comment saying related history may exist. The comment names nothing. The panel on the work item then shows the details with the reader's own permissions.
 7. **Rovo agent and MCP tools.** The FieldSignal Quality Assistant lists and explains signals, finds earlier investigations, checks a work item for recurrence, lists records with missing data, finds who has context and prepares an investigation draft. The same seven read-only actions are exposed as MCP tools, with a `SKILL.md` in the repository for third-party agents.
+
+## Try it in three minutes
+
+1. Install FieldSignal for Jira and Confluence from the installation link on this page.
+2. Open a Jira project, then the **FieldSignal** tab. In **Settings**, choose one Confluence space and save.
+3. On **Quality Signals**, click **Set up demo workspace**. It loads synthetic complaints, past investigations and knowledge pages, all labelled and removable.
+4. Open the **Electric steering assist** signal and click **Find previous investigations**: the earlier investigation, closed on 20 August, and the note that all nine complaints came after it.
+5. Click **Ask Teamwork Graph** for the people behind that work, then **Draft 8D report** and **Create page** for the 8D starting page in Confluence.
+
+The full steps, including the work item panel and the Rovo agent, are in the testing instructions.
 
 ## How we built it
 
@@ -62,7 +72,8 @@ FieldSignal is a Forge app for Jira and Confluence.
 - **Permissions first.** Every Jira, Confluence and Teamwork Graph call made for a person runs as that person, so the app cannot show anyone something they could not open themselves.
 - **Teamwork Graph.** Read-only queries for the people, teams and linked work around earlier investigations, batched so one request covers all related items.
 - **Closure dates you can check.** The closure day comes from Jira's resolution date, or from a `closed-YYYY-MM-DD` label when a team migrated its history and the resolution date is really the migration day. A date is never read from free text.
-- **Tests.** 199 automated tests cover the engine, the closure check, part numbers, the overview, the services, the agent actions and the graph queries.
+- **Tests.** 209 automated tests cover the engine, the closure check, part numbers, the overview, the 8D draft, the services, the agent actions and the graph queries: 97% of the lines in the engine and app logic. The Forge wrappers and the UI are checked on live sites.
+- **Measured speed.** Grouping the 1,128 held-out public complaints takes 1.4 seconds, and 4,641 complaints 9.6 seconds, on a 2019 laptop processor. A rewrite of the pair scoring made large imports up to three times faster with byte-for-byte identical results, which keeps large imports well inside Forge's 25-second limit.
 
 ## Does it work on text we did not write?
 
@@ -104,7 +115,7 @@ Organisational context is two things: the documents and the people. Text search 
 - Trying the closure check on a real team's closed investigations, to see how often it points at something they had missed.
 - Wider symptom coverage, guided by the complaints that currently match nothing.
 - Assigning a missing component from an approved list, with an audit trail.
-- A draft 8D brief in Confluence created from a confirmed signal.
+- Moving very large imports to a background job. The engine compares records in pairs, so time grows quickly within one component.
 ```
 
 ### Built with
@@ -129,7 +140,7 @@ Eleven images, uploaded by the team; order and captions set on 16 December 2026 
 8. On a new work item, the panel shows the related signal, earlier work and the closure note, with the reader's own permissions.
 9. The Rovo agent answers from the same evidence and declines to guess a root cause.
 10. Tested on 1,128 public NHTSA complaints it had never seen: a symptom found in 43%, and 49 of 50 sampled matches right.
-11. Built to be checked: 189 tests when recorded (199 today), seven read-only agent actions, and no services outside Atlassian.
+11. Built to be checked: 189 tests when recorded (209 today), seven read-only agent actions, and no services outside Atlassian.
 
 ### Demo video URL
 
@@ -164,6 +175,7 @@ All demo content is synthetic and labelled as such. Setup takes about three minu
    - A "Reported again after closure" note then appears at the top of the signal: the earlier investigation was closed on 20 August 2026, and all nine complaints are dated after that day. It compares dates only; it does not say the earlier fix failed.
    - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams.
    - "Create Jira investigation" shows a preview; "Confirm and create" creates the work item.
+   - "Draft 8D report" shows what the page will hold; "Create page in <space>" creates one Confluence page that starts the 8D (D0 and D2 filled in, the earlier work and its closure day for D4 and D7, the Teamwork Graph people as candidates for D1, the rest marked To do). Running it again opens the same page instead of making a second one.
 6. On the board, create a work item with the summary: Power steering assist cuts out when turning at low speed
    Within a minute FieldSignal adds one comment. Open the work item, click the Apps button under the title and choose FieldSignal to see the panel: the related signal, the earlier work, and a note that this work item was created after the earlier investigation was closed. (A Jira admin can choose "Show for all work items" in the panel menu.)
 7. Open Rovo chat, choose the agent "FieldSignal Quality Assistant", and try:
@@ -192,7 +204,7 @@ d1499105-9a79-40c4-8825-cec02e4b6b0f
 FieldSignal is a Forge app. It uses only Forge modules and UI Kit and runs entirely on Atlassian: no external service, no egress, and the Forge Key-Value Store for all data.
 
 Jira: a project page for the signals and an overview, a work item panel, a trigger on work item creation, search with JQL, and creating work items and one comment through the Jira REST API.
-Confluence: search in approved spaces with CQL, and creating the demo knowledge pages through the Confluence REST API.
+Confluence: search in approved spaces with CQL, and creating the 8D draft page and the demo knowledge pages through the Confluence REST API.
 Teamwork Graph: read-only queries through the Forge Teamwork Graph API for the people, teams and linked work around earlier investigations. They run as the person looking.
 Rovo: an agent (rovo:agent) with seven actions for listing and explaining signals, finding earlier work, checking a work item, finding who has context and preparing a draft.
 Atlassian MCP: the same seven actions exposed as tools through rovo:mcp, with app.rovo metadata so agents can find them.

@@ -385,8 +385,9 @@ export const confluencePagePort: DemoPagePort = {
       const cql = `id = ${pageId}`;
       const res = await api.asUser().requestConfluence(route`/wiki/rest/api/search?cql=${cql}&limit=1`, { headers: JSON_HEADERS });
       if (!res.ok) return false;
-      const json = (await res.json()) as { results?: unknown[] };
-      return (json.results ?? []).length > 0;
+      const json = (await res.json()) as { results?: { content?: { status?: string } }[] };
+      // A page in the trash can still come back from search; only a current page counts as existing.
+      return (json.results ?? []).some((r) => (r.content?.status ?? 'current') === 'current');
     } catch {
       return false;
     }

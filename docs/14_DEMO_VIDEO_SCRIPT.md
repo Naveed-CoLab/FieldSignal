@@ -66,3 +66,12 @@ The video was cut from 3:15 to 2:09 at the team's request: problem first, a fast
 | 2:01 | Close (`mg_close`) | Tagline, technology chips, where the install link is |
 
 The demo beats are slices of two new recordings on development 4.6.0 (`v2_flow`, `v2_panel`) and two earlier ones (`s07_create`, `s11_rootcause`). Loading spinners are cut out; footage plays at up to 1.8 times real speed. The recall retrospective is not in the video because its result is mostly negative and it measures something the app does not claim.
+
+### 16 December 2026: the 8D beats
+
+Two beats were added after `d6` (create investigation), in chapter 4, whose rail now reads "Preview first, then a Jira work item and an 8D draft in Confluence":
+
+- `d6b` (recording `v3_8d`, development 4.13.0): "Draft 8D report", the preview, "Create page in ENGS", the link to the new page. Line: "One more click drafts the 8D. I check the preview, and it is created in Confluence, as me."
+- `d6c` (recording `v3_8dpage`): a scroll through the page in Confluence, D0, D1, D4 and D7. Line: "D0 and D2 are filled from the records, with the earlier work, its closure date and the people. Root cause and actions stay with the team."
+
+The video is now 2:25 (`video/out/FieldSignal_demo.mp4`). The metrics card still says 189 tests, the number when it was rendered. The public YouTube video stays the 2:09 version until the new file is uploaded and the link on Devpost is changed.

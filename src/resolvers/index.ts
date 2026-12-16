@@ -2,6 +2,7 @@ import Resolver from '@forge/resolver';
 import { demoHistoryStatus, loadDemoHistory, removeDemoHistory, type DemoIssuePort } from '../app/demoHistory';
 import { demoPagesStatus, loadDemoPages, removeDemoPages } from '../app/demoPages';
 import { findOrgContext } from '../app/orgContext';
+import { createEightD, existingEightD, prepareEightD, safeSiteUrl, type EightDPorts } from '../app/eightD';
 import { buildIssueContext, findHistory, ownInvestigationRecurrence, queryForSignal, type AtlassianPort } from '../app/historySearch';
 import { decodeFileData, FieldSignalService, type AppConfig, type ReviewState } from '../app/service';
 import { createInvestigation, linkInvestigation, buildInvestigationDraft, matchingProjectComponent, type InvestigationPort } from '../app/investigations';
@@ -137,6 +138,8 @@ resolver.define('getSignalHistory', async (req) => {
     query: queryForSignal(detail.group, detail.records, config.aliases as AliasMap, config),
     // The signal's own investigations are not "previous" work; they are shown separately.
     excludeIssueKeys: detail.investigations.map((l) => l.issueKey),
+    // The signal's own 8D draft is not earlier knowledge either.
+    excludePageIds: [(await svc.eightDPage(id))?.pageId ?? ''].filter((p) => p !== ''),
     fallbackProjectKey: typeof projectKey === 'string' && PROJECT_KEY.test(projectKey) ? projectKey : null,
     datedItems: { dates: detail.records.map((r) => r.observedAt), subject: 'records' },
   });
@@ -280,6 +283,48 @@ resolver.define('unlinkInvestigation', async (req) => {
   const { id, issueKey } = (req.payload ?? {}) as { id?: unknown; issueKey?: unknown };
   if (typeof id !== 'string' || typeof issueKey !== 'string' || !ISSUE_KEY.test(issueKey)) return { ok: false };
   return { ok: await service().removeInvestigationLink(id, issueKey) };
+});
+
+// ---- 8D draft in Confluence (explicit, user-triggered write) ---------------------
+
+const eightDPorts: EightDPorts = {
+  atlassian: forgeAtlassianPort,
+  orgContext: (request) => findOrgContext(forgeGraphPort, request),
+  pages: confluencePagePort,
+};
+
+const eightDRequest = (req: { payload?: unknown; context?: unknown }) => {
+  const { id, projectKey, siteUrl } = (req.payload ?? {}) as { id?: unknown; projectKey?: unknown; siteUrl?: unknown };
+  return {
+    signalId: typeof id === 'string' ? id : '',
+    fallbackProjectKey: typeof projectKey === 'string' && PROJECT_KEY.test(projectKey) ? projectKey : null,
+    cloudId: (req.context as { cloudId?: string } | undefined)?.cloudId ?? '',
+    siteUrl: safeSiteUrl(siteUrl),
+    today: new Date().toISOString().slice(0, 10),
+  };
+};
+
+/** The 8D draft page already created for a signal, if it still exists. Wrapped, because a bare null does not reach the UI as null. */
+resolver.define('getEightDStatus', async (req) => {
+  const { id } = (req.payload ?? {}) as { id?: unknown };
+  if (typeof id !== 'string') return { page: null };
+  return { page: await existingEightD(service(), confluencePagePort, id) };
+});
+
+/** Exactly what "Draft 8D report" would write, gathered as the viewing user. Writes nothing. */
+resolver.define('previewEightD', async (req) => {
+  const request = eightDRequest(req);
+  if (request.signalId === '') return { ready: false, problem: 'Missing signal.' };
+  return prepareEightD(service(), eightDPorts, request);
+});
+
+/** Creates one Confluence page as the person who confirmed. Idempotent per signal. */
+resolver.define('createEightD', async (req) => {
+  const request = eightDRequest(req);
+  const { confirmed } = (req.payload ?? {}) as { confirmed?: unknown };
+  if (request.signalId === '') return { ok: false, problem: 'Missing signal.' };
+  if (confirmed !== true) return { ok: false, problem: 'Creation was not confirmed.' };
+  return createEightD(service(), eightDPorts, { ...request, actorAccountId: actor(req) });
 });
 
 // ---- demo history (explicit, user-triggered writes to Jira) ------------------

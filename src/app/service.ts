@@ -1,3 +1,4 @@
+import type { EightDRecord } from './eightD';
 import { importCsv, recordKey, type ImportLimits, DEFAULT_LIMITS } from '../domain/csv';
 import { extractConcepts } from '../domain/dictionary';
 import { DEFAULT_GROUPING, recordId, suggestGroups, type GroupingConfig } from '../domain/grouping';
@@ -166,6 +167,7 @@ const KEY = {
   decisions: 'decisions',
   investigations: 'investigations',
   reportedAgain: 'reportedAgain',
+  eightD: 'eightDPages',
 } as const;
 
 const MAX_LINKS = 500;
@@ -476,6 +478,21 @@ export class FieldSignalService {
     if (next.earlier === 0 && next.own === 0) delete kept[signalId];
     else kept[signalId] = next;
     await this.kv.set(KEY.reportedAgain, kept);
+  }
+
+  // ---- 8D draft pages created from signals --------------------------------------
+
+  /** The 8D draft page FieldSignal created for a signal, if it recorded one. */
+  async eightDPage(signalId: string): Promise<EightDRecord | null> {
+    return ((await this.kv.get<Record<string, EightDRecord>>(KEY.eightD)) ?? {})[signalId] ?? null;
+  }
+
+  /** Record (or, with null, forget) the 8D draft page for a signal. The page itself is never touched. */
+  async setEightDPage(signalId: string, record: EightDRecord | null): Promise<void> {
+    const all = { ...((await this.kv.get<Record<string, EightDRecord>>(KEY.eightD)) ?? {}) };
+    if (record) all[signalId] = record;
+    else delete all[signalId];
+    await this.kv.set(KEY.eightD, all);
   }
 
   // ---- investigations linked to signals ----------------------------------------

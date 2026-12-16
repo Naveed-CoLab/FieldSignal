@@ -1,6 +1,6 @@
 import { STARTER_DICTIONARY, type SymptomDictionary } from './dictionary';
 import { canonicalComponent, type AliasMap } from './normalize';
-import { buildCorpus, pairFeatures } from './similarity';
+import { buildCorpus, pairFeaturesAt } from './similarity';
 import { triage, type TriageConfig, DEFAULT_TRIAGE } from './triage';
 import type { EngineVersions, PairFeatures, SourceRecord, SuggestedGroup } from './types';
 import { recordKey } from './csv';
@@ -127,15 +127,16 @@ export function suggestGroups(records: SourceRecord[], config: GroupingConfig = 
 
     const uf = new UnionFind();
     const allPairs: PairFeatures[] = [];
+    // Worked out once per record, not once per pair. The corpus holds the records in this same order.
+    const times = sorted.map((r) => Date.parse(r.observedAt));
+    const parts = sorted.map((r) => partKey(r.partNumber));
     for (let i = 0; i < sorted.length; i++) {
       for (let j = i + 1; j < sorted.length; j++) {
-        const a = sorted[i]!;
-        const b = sorted[j]!;
-        const gapDays = Math.abs(Date.parse(a.observedAt) - Date.parse(b.observedAt)) / DAY_MS;
+        const gapDays = Math.abs(times[i]! - times[j]!) / DAY_MS;
         if (gapDays > config.windowDays) continue;
-        let f = pairFeatures(corpus, recordId(a), recordId(b));
-        const part = partKey(a.partNumber);
-        if (part !== '' && part === partKey(b.partNumber) && f.contextCompatibility > 0) {
+        let f = pairFeaturesAt(corpus, i, j);
+        const part = parts[i]!;
+        if (part !== '' && part === parts[j] && f.contextCompatibility > 0) {
           f = { ...f, samePartNumber: true, composite: Math.min(1, Math.round((f.composite + PART_NUMBER_BONUS) * 1000) / 1000) };
         }
         allPairs.push(f);
@@ -151,26 +152,37 @@ export function suggestGroups(records: SourceRecord[], config: GroupingConfig = 
       clusters.get(root)!.push(id);
     }
 
-    for (const ids of clusters.values()) {
+    // One pass over the pairs, sorted into the cluster they belong to, instead of one pass per cluster.
+    // Pairs keep their original order, so each group lists them exactly as before.
+    const pairsIn = new Map<string, PairFeatures[]>();
+    const borderlineOf = new Map<string, Set<string>>();
+    const addBorderline = (root: string, id: string) => {
+      if (!borderlineOf.has(root)) borderlineOf.set(root, new Set());
+      borderlineOf.get(root)!.add(id);
+    };
+    for (const p of allPairs) {
+      const rootA = uf.find(p.a);
+      const rootB = uf.find(p.b);
+      if (rootA === rootB) {
+        if (!pairsIn.has(rootA)) pairsIn.set(rootA, []);
+        pairsIn.get(rootA)!.push(p);
+      } else if (p.composite >= config.borderlineFloor && p.composite < config.threshold) {
+        // Borderline: outside records linked to a member by a pair between floor and threshold.
+        addBorderline(rootA, p.b);
+        addBorderline(rootB, p.a);
+      }
+    }
+
+    for (const [root, ids] of clusters) {
       if (ids.length < 2) {
         ungrouped.push({ id: ids[0]!, reason: 'no_qualifying_pair' });
         continue;
       }
-      const inGroup = new Set(ids);
-      const pairs = allPairs
-        .filter((p) => inGroup.has(p.a) && inGroup.has(p.b))
-        .sort((x, y) => y.composite - x.composite);
+      const pairs = (pairsIn.get(root) ?? []).sort((x, y) => y.composite - x.composite);
       const scores = pairs.map((p) => p.composite);
       const strongestPair = Math.max(...scores);
       const weakestPair = Math.min(...scores);
-
-      // Borderline: outside records linked to a member by a pair between floor and threshold.
-      const borderline = new Set<string>();
-      for (const p of allPairs) {
-        if (p.composite < config.borderlineFloor || p.composite >= config.threshold) continue;
-        if (inGroup.has(p.a) && !inGroup.has(p.b)) borderline.add(p.b);
-        if (inGroup.has(p.b) && !inGroup.has(p.a)) borderline.add(p.a);
-      }
+      const borderline = borderlineOf.get(root) ?? new Set<string>();
 
       const dates = ids.map((id) => byId.get(id)!.observedAt).sort();
       const concepts = [...new Set(pairs.flatMap((p) => p.sharedConcepts))].sort();

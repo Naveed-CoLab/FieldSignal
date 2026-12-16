@@ -26,16 +26,28 @@ export function tfidfVectors(docs: string[][]): Vector[] {
 }
 
 export function cosine(a: Vector, b: Vector): number {
+  return cosineWithNorms(a, b, squaredNorm(a), squaredNorm(b));
+}
+
+/** Sum of squares, added in the vector's own order so the result is the same number every time. */
+function squaredNorm(v: Vector): number {
+  let n = 0;
+  for (const x of v.values()) n += x * x;
+  return n;
+}
+
+/**
+ * Cosine with the squared norms worked out once per document instead of once per pair.
+ * The dot product is summed in the same order as before, so every score is unchanged.
+ */
+function cosineWithNorms(a: Vector, b: Vector, na: number, nb: number): number {
+  if (na === 0 || nb === 0) return 0;
   let dot = 0;
-  let na = 0;
-  let nb = 0;
   for (const [k, x] of a) {
-    na += x * x;
     const y = b.get(k);
     if (y !== undefined) dot += x * y;
   }
-  for (const y of b.values()) nb += y * y;
-  return na === 0 || nb === 0 ? 0 : dot / (Math.sqrt(na) * Math.sqrt(nb));
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
 export interface ScoredDoc {
@@ -46,22 +58,87 @@ export interface ScoredDoc {
 /** Precomputed vectors and concepts for a set of documents sharing one IDF corpus. */
 export interface Corpus {
   ids: string[];
-  word: Vector[];
-  char: Vector[];
   concepts: Set<string>[];
   /** Concepts each document explicitly negates or sets aside. */
   negated: Set<string>[];
   index: Map<string, number>;
+  /** The same vectors as sorted id/weight arrays, for fast pair scoring. */
+  wordSparse: Sparse[];
+  charSparse: Sparse[];
+}
+
+/** A vector as ascending term ids with their weights, and its squared norm. */
+interface Sparse {
+  ids: Int32Array;
+  w: Float64Array;
+  norm: number;
+}
+
+/**
+ * TF-IDF vectors (same weights as tfidfVectors) built straight into sorted id/weight arrays.
+ * Weights and norms are computed in the same order as tfidfVectors, so every number is identical.
+ */
+function tfidfSparse(docs: string[][]): Sparse[] {
+  const n = docs.length;
+  const intern = new Map<string, number>();
+  const tfs = docs.map((d) => {
+    const tf = new Map<number, number>();
+    for (const term of d) {
+      let id = intern.get(term);
+      if (id === undefined) {
+        id = intern.size;
+        intern.set(term, id);
+      }
+      tf.set(id, (tf.get(id) ?? 0) + 1);
+    }
+    return tf;
+  });
+  const df = new Int32Array(intern.size);
+  for (const tf of tfs) for (const id of tf.keys()) df[id]!++;
+  const idf = new Float64Array(intern.size);
+  for (let id = 0; id < idf.length; id++) idf[id] = Math.log((1 + n) / (1 + df[id]!)) + 1;
+  return tfs.map((tf) => {
+    let norm = 0;
+    for (const [id, count] of tf) {
+      const x = count * idf[id]!;
+      norm += x * x;
+    }
+    const ids = Int32Array.from(tf.keys()).sort();
+    const w = new Float64Array(ids.length);
+    for (let k = 0; k < ids.length; k++) w[k] = tf.get(ids[k]!)! * idf[ids[k]!]!;
+    return { ids, w, norm };
+  });
+}
+
+/** Cosine of two sparse vectors by walking both sorted id lists once: no hashing per pair. */
+function sparseCosine(a: Sparse, b: Sparse): number {
+  if (a.norm === 0 || b.norm === 0) return 0;
+  let dot = 0;
+  let i = 0;
+  let j = 0;
+  const ai = a.ids;
+  const bi = b.ids;
+  while (i < ai.length && j < bi.length) {
+    const x = ai[i]!;
+    const y = bi[j]!;
+    if (x === y) {
+      dot += a.w[i]! * b.w[j]!;
+      i++;
+      j++;
+    } else if (x < y) i++;
+    else j++;
+  }
+  return dot / (Math.sqrt(a.norm) * Math.sqrt(b.norm));
 }
 
 export function buildCorpus(docs: ScoredDoc[], dictionary: SymptomDictionary = STARTER_DICTIONARY): Corpus {
   return {
     ids: docs.map((d) => d.id),
-    word: tfidfVectors(docs.map((d) => wordNgrams(d.text))),
-    char: tfidfVectors(docs.map((d) => charNgrams(d.text))),
     concepts: docs.map((d) => new Set(extractConcepts(d.text, dictionary).map((c) => c.concept))),
     negated: docs.map((d) => new Set(negatedConcepts(d.text, dictionary))),
     index: new Map(docs.map((d, i) => [d.id, i])),
+    wordSparse: tfidfSparse(docs.map((d) => wordNgrams(d.text))),
+    charSparse: tfidfSparse(docs.map((d) => charNgrams(d.text))),
   };
 }
 
@@ -78,16 +155,23 @@ export function pairFeatures(corpus: Corpus, idA: string, idB: string): PairFeat
   const i = corpus.index.get(idA);
   const j = corpus.index.get(idB);
   if (i === undefined || j === undefined) throw new Error(`Unknown document id: ${i === undefined ? idA : idB}`);
+  return pairFeaturesAt(corpus, i, j);
+}
 
+/** pairFeatures for documents i and j of the corpus, for callers that already know the positions. */
+export function pairFeaturesAt(corpus: Corpus, i: number, j: number): PairFeatures {
+  const idA = corpus.ids[i]!;
+  const idB = corpus.ids[j]!;
   const ca = corpus.concepts[i]!;
   const cb = corpus.concepts[j]!;
-  const shared = [...ca].filter((c) => cb.has(c));
-  const union = new Set([...ca, ...cb]);
-  const lexicalFallback = union.size === 0;
-  const conceptMatch = lexicalFallback ? 0 : shared.length / union.size;
+  const shared: string[] = [];
+  for (const c of ca) if (cb.has(c)) shared.push(c);
+  const unionSize = ca.size + cb.size - shared.length;
+  const lexicalFallback = unionSize === 0;
+  const conceptMatch = lexicalFallback ? 0 : shared.length / unionSize;
 
-  const wordSimilarity = cosine(corpus.word[i]!, corpus.word[j]!);
-  const charSimilarity = cosine(corpus.char[i]!, corpus.char[j]!);
+  const wordSimilarity = sparseCosine(corpus.wordSparse[i]!, corpus.wordSparse[j]!);
+  const charSimilarity = sparseCosine(corpus.charSparse[i]!, corpus.charSparse[j]!);
   // Conflict only when one side sets aside a concept that the other side asserts.
   // A negated mention of some unrelated symptom elsewhere in a long document does not gate the pair.
   const conflicts = (negated: Set<string>, own: Set<string>, other: Set<string>) =>

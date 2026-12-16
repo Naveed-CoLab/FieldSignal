@@ -5,6 +5,7 @@ import type { HistoryResponse } from '../app/historySearch';
 import type { ClosureRecurrence } from '../domain/closure';
 import type { ReviewState, SignalDetail } from '../app/service';
 import { HistoryView, ReportedAgain } from './HistoryView';
+import { EightDSection } from './EightDSection';
 import { InvestigationSection } from './InvestigationSection';
 import { OrgContextSection } from './OrgContextSection';
 import { CANDIDATE_CAVEAT, conceptLabel, formatDate, shortRecordId, stateAppearance, stateLabel, triageAppearance, triageLabel } from './format';
@@ -238,6 +239,8 @@ export const SignalDetailView = ({ id, onBack, siteUrl, projectKey }: { id: stri
       </Stack>
 
       <InvestigationSection detail={detail} siteUrl={siteUrl} projectKey={projectKey} onChanged={load} />
+
+      <EightDSection signalId={detail.group.id} siteUrl={siteUrl} projectKey={projectKey} />
 
       <Box>
         <Stack space="space.100">

@@ -25,7 +25,7 @@ FieldSignal works one step before the 8D: it turns raw dealer and field complain
 | **1. Spot the pattern.** Import a complaint CSV. FieldSignal groups records on the same component that describe the same symptom in different words, and shows the original text, the phrase that matched, every pair score and the triage rule. An optional part number column adds a small, explained boost when two complaints name the same part. An Overview tab shows records by component and symptom, and per week. | ![Evidence for one signal](docs/images/evidence.jpg) |
 | **2. Find the history, and whether it came back.** One click searches the chosen Jira project and approved Confluence spaces as the person looking. If an earlier investigation on the same symptom was closed and complaints are dated after that day, FieldSignal says so. It compares dates only and never says the earlier fix failed. | ![Reported again after closure](docs/images/reported-again.jpg) |
 | **3. Find the people.** The Teamwork Graph API returns who reported, worked on or commented on the earlier work items, who owns the related pages, and which teams they are in. | ![Who has context, from Teamwork Graph](docs/images/teamwork-graph.jpg) |
-| **4. Start the investigation.** A preview shows exactly what will be written; a second click creates the Jira work item as that person, with the evidence, the unknowns and a checklist. | |
+| **4. Start the investigation and the 8D.** A preview shows exactly what will be written; a second click creates the Jira work item as that person, with the evidence, the unknowns and a checklist. **Draft 8D report** writes one Confluence page that starts the 8D: D0 and D2 filled from the records, the earlier work and its closure days for D4 and D7, and the people Teamwork Graph connects to that work as candidates for D1. Containment, root cause and actions stay marked *To do*; nobody is mentioned or notified. | ![8D draft created in Confluence](docs/images/eightd.jpg) |
 | **5. Catch the recurrence.** A trigger checks every new work item in the project. One optional comment says related history may exist and names nothing; the panel shows the details with the reader's own permissions. | ![Work item panel](docs/images/work-item-panel.jpg) |
 | **6. Ask the agent.** The Rovo agent *FieldSignal Quality Assistant* has seven read-only actions, also exposed as MCP tools. It keeps observed facts apart from retrieval matches and will not guess a root cause. | ![Rovo agent declining to guess a root cause](docs/images/rovo-agent.jpg) |
 
@@ -42,7 +42,7 @@ The installation link is on the Devpost submission page; the demo video is at ht
 1. Install for Jira and Confluence from the link.
 2. Open a project, then the **FieldSignal** tab. In **Settings**, choose one Confluence space and save.
 3. On **Quality Signals**, click **Set up demo workspace**. It loads two synthetic complaint files and creates synthetic past investigations and knowledge pages, all labelled and removable.
-4. Open the **Electric steering assist** signal, click **Find previous investigations**, then **Ask Teamwork Graph**.
+4. Open the **Electric steering assist** signal, click **Find previous investigations**, then **Ask Teamwork Graph**, then **Draft 8D report** and **Create page**.
 5. Create a work item titled *Power steering assist cuts out when turning at low speed*, then open the FieldSignal panel from its **Apps** button.
 
 The full testing steps, with notes on Rovo and Teamwork Graph permissions, are in [docs/15_DEVPOST_SUBMISSION.md](docs/15_DEVPOST_SUBMISSION.md).
@@ -57,12 +57,13 @@ The full testing steps, with notes on Rovo and Teamwork Graph permissions, are i
 | `rovo:agent` and seven `action` modules | The read-only quality assistant |
 | `rovo:mcp` | The same seven actions as MCP tools ([SKILL.md](skills/fieldsignal-quality-investigation/SKILL.md)) |
 | Teamwork Graph API | People, teams and page owners around earlier work |
-| Jira and Confluence REST, JQL and CQL | Search, create investigations, demo data |
+| Jira and Confluence REST, JQL and CQL | Search, create investigations and 8D draft pages, demo data |
 | Forge Key-Value Store | All app data |
 
 - **Runs on Atlassian.** No egress, no external service and no external model. Grouping and ranking are deterministic TypeScript.
 - **Permissions first.** Every call made for a person runs as that person (`api.asUser()`), so nobody sees anything they could not already open. The background trigger stores only whether something was found, never what.
-- **Tested.** 199 automated tests: the engine, the dictionary, the closure check, part numbers, the overview, the services, the agent actions and the graph queries.
+- **Tested.** 209 automated tests: the engine, the dictionary, the closure check, part numbers, the overview, the 8D draft, the services, the agent actions and the graph queries. They cover 97% of the lines in the engine and app logic (`npm run coverage`); the thin Forge wrappers and the UI are checked on live sites instead.
+- **Fast enough to stay inside Forge's limits.** Grouping the 1,128 held-out public complaints takes 1.4 seconds and 4,641 complaints 9.6 seconds on a 2019 laptop processor, measured with [tools/engine-timing.ts](tools/engine-timing.ts). A speed-up on 16 December made large imports up to three times faster without changing a single result.
 
 ## Does it work on text we did not write?
 
