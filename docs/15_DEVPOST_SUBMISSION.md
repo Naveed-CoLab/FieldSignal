@@ -117,7 +117,19 @@ Forge, UI Kit, Jira, Confluence, Teamwork Graph, Rovo, MCP, TypeScript, Vitest
 
 ### Image gallery
 
-`<add three to five screenshots at 3:2: the signal list, a signal's evidence view, "Find previous investigations" with "Who has context?", the work item panel, the Rovo agent>`
+Eleven images, uploaded by the team; order and captions set on 16 December 2026 (each caption under Devpost's 140-character limit):
+
+1. FieldSignal finds the pattern, the history and the people, for automotive quality teams in Jira and Confluence.
+2. Problem solving is the top major finding in IATF 16949 audits: 12.16% of major nonconformities, over twice the next clause.
+3. The IATF's reason for tightening clause 10.2.3: corrective actions often miss prevention of recurrence.
+4. The evidence usually exists, but it is scattered across complaints, Jira, Confluence and people.
+5. 59 complaint records become 11 candidate signals, grouped by symptom rather than by wording. Synthetic demo data.
+6. Reported again after closure: the earlier investigation closed on 20 August, and all nine complaints came after it.
+7. Teamwork Graph shows who worked on the earlier investigation, their teams, and who owns the 8D and FMEA pages.
+8. On a new work item, the panel shows the related signal, earlier work and the closure note, with the reader's own permissions.
+9. The Rovo agent answers from the same evidence and declines to guess a root cause.
+10. Tested on 1,128 public NHTSA complaints it had never seen: a symptom found in 43%, and 49 of 50 sampled matches right.
+11. Built to be checked: 189 tests when recorded (199 today), seven read-only agent actions, and no services outside Atlassian.
 
 ### Demo video URL
 
@@ -145,8 +157,9 @@ All demo content is synthetic and labelled as such. Setup takes about three minu
 1. Open the installation link, click "Get app", choose your site, leave Jira and Confluence both ticked and click "Install". If one of the two shows "Installation failed", click "Install" again; the dialog retries only the one that failed.
 2. In Jira, open any project. In a team-managed project the FieldSignal tab is already there. In a company-managed project, add it from the "+" at the end of the project's tab bar.
 3. Settings tab: the project is already filled in. Under "Approved Confluence spaces", choose one space from the list. Switch on "Post one comment when possible related history is found", and save.
-4. Quality Signals tab: click "Set up demo workspace". One click loads two synthetic complaint files (about 60 records), creates 4 synthetic past investigations in this project (three of them closed, with their closure dates) and 3 synthetic knowledge pages in the space. Wait about two minutes so Confluence can index the pages.
-5. Still on Quality Signals: open the signal on "Electric steering assist" with "View evidence".
+4. Quality Signals tab: click "Set up demo workspace". One click loads two synthetic complaint files (about 60 records), creates 4 synthetic past investigations in this project (three of them closed, with their closure dates) and 3 synthetic knowledge pages in the space. Wait about two minutes so Confluence can index the pages. The Overview tab then shows the records by component, by symptom and per week, and the largest signals.
+5. Back on Quality Signals: open the signal on "Electric steering assist" with "View evidence".
+   - Five of its records carry the synthetic part number EPS-TS-0411; "Show weekly counts and pair scores" marks the pairs that share it.
    - "Find previous investigations" lists the synthetic earlier investigation first and the 8D page under Confluence knowledge.
    - A "Reported again after closure" note then appears at the top of the signal: the earlier investigation was closed on 20 August 2026, and all nine complaints are dated after that day. It compares dates only; it does not say the earlier fix failed.
    - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams.
@@ -178,7 +191,7 @@ d1499105-9a79-40c4-8825-cec02e4b6b0f
 ```
 FieldSignal is a Forge app. It uses only Forge modules and UI Kit and runs entirely on Atlassian: no external service, no egress, and the Forge Key-Value Store for all data.
 
-Jira: a project page for the signals, a work item panel, a trigger on work item creation, search with JQL, and creating work items and one comment through the Jira REST API.
+Jira: a project page for the signals and an overview, a work item panel, a trigger on work item creation, search with JQL, and creating work items and one comment through the Jira REST API.
 Confluence: search in approved spaces with CQL, and creating the demo knowledge pages through the Confluence REST API.
 Teamwork Graph: read-only queries through the Forge Teamwork Graph API for the people, teams and linked work around earlier investigations. They run as the person looking.
 Rovo: an agent (rovo:agent) with seven actions for listing and explaining signals, finding earlier work, checking a work item, finding who has context and preparing a draft.
@@ -202,7 +215,7 @@ Selected: **Best apps with Teamwork Graph integration**. The form takes one. The
 **Experience building with Forge**
 
 ```
-What worked well: UI Kit let us build three tabs, a work item panel, tables and a chart without writing any CSS, and it looks like Jira because it is Jira's own components. Running every search with api.asUser() did most of our permission work for us, so we never had to build our own access checks. The Key-Value Store was enough for a few thousand records once we split the lists into chunks. Rovo actions and the MCP module share the same functions, so exposing the agent's tools over MCP took a few lines of manifest.
+What worked well: UI Kit let us build four tabs, a work item panel, tables and charts without writing any CSS, and it looks like Jira because it is Jira's own components. Running every search with api.asUser() did most of our permission work for us, so we never had to build our own access checks. The Key-Value Store was enough for a few thousand records once we split the lists into chunks. Rovo actions and the MCP module share the same functions, so exposing the agent's tools over MCP took a few lines of manifest.
 
 What we struggled with: small limits that only show up at deploy time, such as 23 characters for a function key and 255 for an action description. The work item panel does not appear on a work item until someone adds it from the Apps button, which surprised us and will surprise users. Teamwork Graph returns empty rows instead of an error when a permission is missing, so we spent a while debugging a query that was fine. The installation link refuses a site that already has the development copy, so we had to uninstall it to test what judges would get, and Confluence needed a second click on Install.
 
