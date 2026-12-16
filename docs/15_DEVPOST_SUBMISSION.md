@@ -12,11 +12,11 @@ Every source quoted in the project story was opened on 14 December 2026 and the 
 
 **Project name**
 
-FieldSignal
+FieldSignal | Automotive quality signals for Jira
 
 **Elevator pitch** (200 characters at most)
 
-Spots the pattern in scattered complaints, then shows the earlier investigation and the people who worked on it. For automotive quality teams in Jira.
+Groups scattered customer complaints into one signal, finds the earlier investigation, flags if the problem came back after it was closed, and shows who worked on it. For automotive quality teams.
 
 ---
 
@@ -109,7 +109,7 @@ Organisational context is two things: the documents and the people. Text search 
 
 ### Built with
 
-Forge, UI Kit, Jira, Confluence, Teamwork Graph, Rovo, MCP, TypeScript, Vitest
+forge, atlassian-ui-kit, jira, confluence, teamwork-graph, rovo, mcp, typescript, vitest, forge-key-value-store, jql, cql, jira-rest-api, confluence-rest-api, react, node.js, nhtsa-api
 
 ### "Try it out" links
 
@@ -205,12 +205,12 @@ Apps for Specialized Industries
 **Please explain why you chose the above track**
 
 ```
-FieldSignal is built for quality and engineering teams at automotive suppliers. Its vocabulary and its rules come from that work: complaint verbatims, 8D reports, FMEAs and control plans, component names and aliases, and the line between a candidate signal and a confirmed defect. The symptom dictionary is about steering, brakes, powertrain and vehicle electronics. A general software or business team would have no use for it, and an automotive quality engineer should recognise their week in it.
+FieldSignal is built for quality and engineering teams at automotive suppliers. Its vocabulary and its rules come from that work: complaint verbatims, part numbers, 8D reports, FMEAs and control plans, component names and aliases, and the line between a candidate signal and a confirmed defect. It answers a requirement specific to the industry: IATF 16949 clause 10.2.3, the most common major audit finding, expects suppliers to prevent recurrence, and FieldSignal flags complaints that came back after an investigation was closed. The symptom dictionary covers steering, brakes, powertrain and vehicle electronics, and it was tested on public NHTSA vehicle complaints. A general software or business team would have no use for it; an automotive quality engineer should recognise their week in it.
 ```
 
 **Which Bonus Prize are you submitting your project into?**
 
-Selected: **Best apps with Teamwork Graph integration**. The form takes one. The project qualifies for three: Best Agents - Rovo/Assignable agents (`rovo:agent` with seven actions), Best apps with Teamwork Graph integration ("Who has context?" consumes the Teamwork Graph API), and Best app with Atlassian MCP (`rovo:mcp`, not yet called by an MCP client in testing).
+Selected: **Best apps with Teamwork Graph integration**. Checked again on 16 December 2026 against public GitHub repositories that call themselves Codegeist 2026 entries (1,551 found by repository search; mentions, not confirmed submissions): Rovo 1,284, MCP 941, Teamwork Graph 522, Marketplace 256. Teamwork Graph is the least crowded bonus FieldSignal qualifies for and the one the video shows. Category mentions: Software Teams 516, Specialized Industries 209, Business Teams 158; Specialized Industries is both the right fit and less crowded than Software Teams. The form takes one. The project qualifies for three: Best Agents - Rovo/Assignable agents (`rovo:agent` with seven actions), Best apps with Teamwork Graph integration ("Who has context?" consumes the Teamwork Graph API), and Best app with Atlassian MCP (`rovo:mcp`, not yet called by an MCP client in testing).
 
 **Experience building with Forge**
 
