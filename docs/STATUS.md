@@ -58,4 +58,4 @@ Build order and rules: `docs/13_CLAUDE_BUILD_INSTRUCTIONS.md`.
 - "Draft 8D report" (development 4.10.0 to 4.13.0): checked live on the development site; preview 2.7 s, page created in 3.4 s, rendered correctly in Confluence. Four wording and display problems found live and fixed (D82). Production deployed as 2.5.0 (commit 8f065ec) with the team's go-ahead and checked on `fieldsignal.atlassian.net`: preview 2.9 s, page created in MFS in 3.8 s, all sections present (D83).
 - Engine speed-up with identical output on 2,719, 3,909 and 4,641 public complaints (fingerprints compared before and after); 1,128 held-out complaints group in 1.4 s on a 2019 laptop processor (D80).
 - Coverage measured: 97.4% of lines in the engine and app logic (D81).
-- Demo video rebuilt with two 8D beats (2:25). The public YouTube video is still the 2:09 version until the new file is uploaded.
+- Demo video rebuilt with the 8D beats and a two-voice narration (2:33), uploaded as https://youtu.be/jzeiOKgWF7g and set as the Devpost video. The project is submitted on Devpost (5 of 5 steps); it can be edited until the deadline.

@@ -6,7 +6,7 @@ FieldSignal finds that problem in scattered complaint records, shows whether you
 
 Codegeist 2026 · Apps for Specialized Industries · Bonus: Teamwork Graph
 
-**Demo video (2 min):** https://youtu.be/7zgDblDFKA0
+**Demo video (2½ min):** https://youtu.be/jzeiOKgWF7g
 
 ![Suggested signals from 59 synthetic complaint records](docs/images/signals.jpg)
 
@@ -37,7 +37,7 @@ All screenshots use synthetic demo data, labelled as such in the app.
 
 ## Try it
 
-The installation link is on the Devpost submission page; the demo video is at https://youtu.be/7zgDblDFKA0.
+The installation link is on the Devpost submission page; the demo video is at https://youtu.be/jzeiOKgWF7g.
 
 1. Install for Jira and Confluence from the link.
 2. Open a project, then the **FieldSignal** tab. In **Settings**, choose one Confluence space and save.

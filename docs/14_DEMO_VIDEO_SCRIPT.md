@@ -75,3 +75,12 @@ Two beats were added after `d6` (create investigation), in chapter 4, whose rail
 - `d6c` (recording `v3_8dpage`): a scroll through the page in Confluence, D0, D1, D4 and D7. Line: "D0 and D2 are filled from the records, with the earlier work, its closure date and the people. Root cause and actions stay with the team."
 
 The video is now 2:25 (`video/out/FieldSignal_demo.mp4`). The metrics card still says 189 tests, the number when it was rendered. The public YouTube video stays the 2:09 version until the new file is uploaded and the link on Devpost is changed.
+
+## The two-voice cut (16 December 2026, current)
+
+Uploaded as https://youtu.be/jzeiOKgWF7g (2:33) and set as the Devpost video. Same scenes and claims as the 2:25 cut, narrated as a short conversation between a Host and a quality Engineer.
+
+- **Script.** `video/gemini_turns.json` (40 lines). The speakers strictly alternate, so every scene change is also a change of speaker; five short Host prompts were added for that ("And the auditors know it?", "What would a busy team miss?", "What's on the page?", "And Rovo?", "And the build itself?"). `video/AI_STUDIO_VOICE_SCRIPT.md` is the same script laid out for the AI Studio speech playground.
+- **Voice.** Google Gemini text-to-speech (Gemini 3.8 Flash TTS) in AI Studio, voices Fola (Host, style Friendly) and Rami (Engineer, style Podcast), generated in one take so tone and pace stay the same throughout. The YouTube description says the voices are computer-generated.
+- **Placing the voice.** `video/split_gemini.py` transcribes the take locally (faster-whisper, base.en) and matches the script's words to it to find where each line starts; every cut lands in a pause. The pieces follow each other with no gap, so laid end to end they are the take itself, with only a short breath added between sections. A pitch-based fallback exists but misread the Engineer's raised pitch on numbers, so the word match is used.
+- **Building.** `video/build_podcast.py` makes every picture segment exactly as long as its piece of voice (animated scenes timed to it, app footage sped up, slowed to at most 0.7 times or trimmed), joins the pictures, and lays the whole voice track over them in one pass with light compression and loudness normalisation. Measured: pictures and voice differ by 0.01 s over 2:33; integrated loudness -13.7 LUFS, true peak -1.3 dBFS.

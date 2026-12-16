@@ -144,7 +144,7 @@ Eleven images, uploaded by the team; order and captions set on 16 December 2026 
 
 ### Demo video URL
 
-https://youtu.be/7zgDblDFKA0 (public, 2:09; added to Devpost on 16 December 2026)
+https://youtu.be/jzeiOKgWF7g (public, 2:33, two-voice narration; added to Devpost on 16 December 2026, replacing the 2:09 cut at https://youtu.be/7zgDblDFKA0)
 
 ---
 
