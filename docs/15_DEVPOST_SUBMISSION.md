@@ -133,7 +133,7 @@ Eleven images, uploaded by the team; order and captions set on 16 December 2026 
 
 ### Demo video URL
 
-`<paste the public YouTube link>`
+https://youtu.be/7zgDblDFKA0 (public, 2:09; added to Devpost on 16 December 2026)
 
 ---
 
