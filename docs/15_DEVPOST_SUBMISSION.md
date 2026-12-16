@@ -47,7 +47,7 @@ Quality teams already run investigations in Jira and keep 8D reports, FMEAs and 
 
 FieldSignal is a Forge app for Jira and Confluence.
 
-1. **Finds candidate signals in complaint records.** Import a CSV of complaints. FieldSignal checks every row, then suggests groups of records on the same component that describe the same symptom in different wording. Each group shows the original text, the phrase that matched, the score of every pair, the weekly record volume and the rule that set its review priority.
+1. **Finds candidate signals in complaint records.** Import a CSV of complaints. FieldSignal checks every row, then suggests groups of records on the same component that describe the same symptom in different wording. Each group shows the original text, the phrase that matched, the score of every pair, the weekly record volume and the rule that set its review priority. When the file has part numbers, two complaints that name the same part get a small, stated boost, and the history search looks for that part number too. An Overview tab shows the records by component and by symptom, per week, and the largest signals.
 2. **Answers "have we seen this before?"** For a signal or a Jira work item, it searches the chosen Jira project and the approved Confluence spaces as the person looking, ranks what it finds and says why each result may be relevant. Results with nothing in common are hidden and counted.
 3. **Flags a problem that came back after it was closed.** This is the IATF point above, turned into a check. If an earlier work item on the same symptom was closed, and complaints in the signal are dated after that day, the signal says so. In the demo, it shows that the earlier steering investigation was closed on 20 August and that all nine complaints in the signal are dated after that day. The same note appears on a new work item raised after the closure, as a tag in the signal list, and in the agent's answers. It compares dates and nothing else. It does not say why the reports continued, and it never says the earlier fix failed; that judgement stays with the engineer.
 4. **Answers "who has context?" with Teamwork Graph.** For the related earlier work, it asks Teamwork Graph who reported, was assigned to or commented on those work items, who owns or contributed to those pages, and which teams those people are in.
@@ -57,12 +57,12 @@ FieldSignal is a Forge app for Jira and Confluence.
 
 ## How we built it
 
-- **Forge, running entirely on Atlassian.** A Jira project page, a work item panel, a trigger on work item creation, a Rovo agent, an MCP server and seven actions. UI Kit only. All data is in the Forge Key-Value Store. Nothing leaves the site and no external model is called.
+- **Forge, running entirely on Atlassian.** A Jira project page with four tabs, a work item panel, a trigger on work item creation, a Rovo agent, an MCP server and seven actions. UI Kit only. All data is in the Forge Key-Value Store. Nothing leaves the site and no external model is called.
 - **A deterministic engine.** Plain TypeScript with no Forge imports: a curated dictionary of 34 symptoms, each with context and negation rules, word and character TF-IDF, a combined pair score, and rule-based review priority. The same file always gives the same groups, and every suggestion can be traced back to its inputs.
 - **Permissions first.** Every Jira, Confluence and Teamwork Graph call made for a person runs as that person, so the app cannot show anyone something they could not open themselves.
 - **Teamwork Graph.** Read-only queries for the people, teams and linked work around earlier investigations, batched so one request covers all related items.
 - **Closure dates you can check.** The closure day comes from Jira's resolution date, or from a `closed-YYYY-MM-DD` label when a team migrated its history and the resolution date is really the migration day. A date is never read from free text.
-- **Tests.** 189 automated tests cover the engine, the closure check, the services, the agent actions and the graph queries.
+- **Tests.** 199 automated tests cover the engine, the closure check, part numbers, the overview, the services, the agent actions and the graph queries.
 
 ## Does it work on text we did not write?
 
