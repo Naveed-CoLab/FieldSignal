@@ -25,6 +25,8 @@ Groups scattered customer complaints into one signal, finds the earlier investig
 ### About the project
 
 ```markdown
+**In short:** car-parts suppliers hear about a field problem as scattered complaints in different words, and the team that solved it last time is hard to find. FieldSignal, a Forge app for Jira and Confluence, groups those complaints into one signal, finds the earlier investigation, flags when complaints continued after it was closed, shows who worked on it through Teamwork Graph, and drafts the next 8D in Confluence.
+
 ## The problem
 
 A field problem at a car-parts supplier almost never arrives as one clear report. It arrives as complaints spread over weeks, from different dealers, each in its own words: "assist cuts out when parking", "EPS dropout at full lock", "steering went heavy for a second". Each one looks minor. The pattern only shows when somebody reads them side by side, and nobody has the time.
@@ -140,7 +142,8 @@ Eleven images, uploaded by the team; order and captions set on 16 December 2026 
 8. On a new work item, the panel shows the related signal, earlier work and the closure note, with the reader's own permissions.
 9. The Rovo agent answers from the same evidence and declines to guess a root cause.
 10. Tested on 1,128 public NHTSA complaints it had never seen: a symptom found in 43%, and 49 of 50 sampled matches right.
-11. Built to be checked: 189 tests when recorded (209 today), seven read-only agent actions, and no services outside Atlassian.
+11. Built to be checked: 209 automated tests today (189 when this was recorded), seven read-only agent actions, no outside services.
+12. Draft 8D report: one Confluence page with D0 and D2 filled from the records, earlier work for D4 and D7, the rest left To do.
 
 ### Demo video URL
 
@@ -173,7 +176,7 @@ All demo content is synthetic and labelled as such. Setup takes about three minu
    - Five of its records carry the synthetic part number EPS-TS-0411; "Show weekly counts and pair scores" marks the pairs that share it.
    - "Find previous investigations" lists the synthetic earlier investigation first and the 8D page under Confluence knowledge.
    - A "Reported again after closure" note then appears at the top of the signal: the earlier investigation was closed on 20 August 2026, and all nine complaints are dated after that day. It compares dates only; it does not say the earlier fix failed.
-   - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams.
+   - "Ask Teamwork Graph" lists the people connected to that earlier work and their teams. On a fresh site that is you, because you created the demo history in step 4; on a real site it is the colleagues who reported, worked on and commented on the earlier investigations.
    - "Create Jira investigation" shows a preview; "Confirm and create" creates the work item.
    - "Draft 8D report" shows what the page will hold; "Create page in <space>" creates one Confluence page that starts the 8D (D0 and D2 filled in, the earlier work and its closure day for D4 and D7, the Teamwork Graph people as candidates for D1, the rest marked To do). Running it again opens the same page instead of making a second one.
 6. On the board, create a work item with the summary: Power steering assist cuts out when turning at low speed
